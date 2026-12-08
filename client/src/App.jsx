@@ -260,7 +260,7 @@ export default function App() {
             </section>
           </>
         ) : (
-          {page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : <ComposePage onMessage={setMessage} onError={setError} />}
+          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : <ComposePage onMessage={setMessage} onError={setError} />
         )}
         <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
       </main>
