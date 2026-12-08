@@ -32,6 +32,12 @@
 
 ---
 
+## 📚 Documentation
+
+New to MailPilot? Follow the complete **[Setup & User Guide](docs/SETUP_AND_USER_GUIDE.md)** for step-by-step installation, Windows commands, SMTP/Gmail configuration, sender identity settings, and instructions for using every workspace feature.
+
+---
+
 ## ✨ What is MailPilot?
 
 MailPilot helps you manage outreach from one workspace. Import a contact list, organize people into groups, prepare personalized messages, attach documents, and send individual emails through a sequential queue. You can also save drafts, reuse templates, schedule messages, and review delivery outcomes.
