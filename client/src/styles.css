@@ -312,3 +312,13 @@ td strong { font-size: 11px; }
 .import-guidance p { margin:10px 0 7px; }
 .import-guidance ul { margin:6px 0 9px; padding-left:19px; }
 .import-guidance small { display:block; }
+
+
+/* Automatic campaign batch breakdown */
+.campaign-batch-list { margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--page); }
+.campaign-batch-heading,.campaign-batch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.campaign-batch-heading { margin-bottom: 8px; font-size: 10px; }
+.campaign-batch-heading small,.campaign-batch-row small { color: var(--muted); font-size: 9px; }
+.campaign-batch-row { padding: 9px 0; border-top: 1px solid var(--line); font-size: 10px; }
+.campaign-batch-row > span:first-child { display: grid; gap: 3px; }
+@media(max-width:520px){.campaign-batch-row{align-items:flex-start;flex-wrap:wrap}}
