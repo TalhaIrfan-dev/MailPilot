@@ -19,6 +19,10 @@ export default function ComposePage({ onMessage, onError }) {
   const [groups, setGroups] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [drafts, setDrafts] = useState([]);
+  const [attachments, setAttachments] = useState([]);
+  const [attachmentIds, setAttachmentIds] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadCategory, setUploadCategory] = useState("other");
   const [recipientIds, setRecipientIds] = useState([]);
   const [groupIds, setGroupIds] = useState([]);
   const [subject, setSubject] = useState("");
@@ -31,11 +35,11 @@ export default function ComposePage({ onMessage, onError }) {
   const [previewRecipientId, setPreviewRecipientId] = useState("");
 
   async function refreshLists() {
-    const [r, g, t, d] = await Promise.all([
+    const [r, g, t, d, a] = await Promise.all([
       request("/api/recipients"), request("/api/groups"),
-      request("/api/composer/templates"), request("/api/composer/drafts")
+      request("/api/composer/templates"), request("/api/composer/drafts"), request("/api/attachments")
     ]);
-    setRecipients(r.recipients); setGroups(g.groups); setTemplates(t.templates); setDrafts(d.drafts);
+    setRecipients(r.recipients); setGroups(g.groups); setTemplates(t.templates); setDrafts(d.drafts); setAttachments(a.attachments);
   }
   useEffect(() => {
     refreshLists().catch((error) => onError(error.message));
@@ -52,12 +56,12 @@ export default function ComposePage({ onMessage, onError }) {
 
   function resetComposer() {
     setDraftId(null); setTemplateId(""); setSubject(""); setBody("");
-    setRecipientIds([]); setGroupIds([]); setPreviewRecipientId("");
+    setRecipientIds([]); setGroupIds([]); setAttachmentIds([]); setPreviewRecipientId("");
   }
   async function saveDraft() {
     setBusy(true); onError("");
     try {
-      const payload = { subject, body, recipientIds, groupIds, templateId };
+      const payload = { subject, body, recipientIds, groupIds, attachmentIds, templateId };
       const data = await request(draftId ? `/api/composer/drafts/${draftId}` : "/api/composer/drafts", {
         method: draftId ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
@@ -73,7 +77,7 @@ export default function ComposePage({ onMessage, onError }) {
       const data = await request(`/api/composer/drafts/${id}`);
       const draft = data.draft;
       setDraftId(draft.id); setSubject(draft.subject); setBody(draft.body);
-      setRecipientIds(draft.recipientIds || []); setGroupIds(draft.groupIds || []);
+      setRecipientIds(draft.recipientIds || []); setGroupIds(draft.groupIds || []); setAttachmentIds(draft.attachmentIds || []);
       setTemplateId(draft.templateId || "");
       onMessage("Draft loaded.");
     } catch (error) { onError(error.message); }
@@ -138,6 +142,26 @@ export default function ComposePage({ onMessage, onError }) {
           <div className="compose-field"><label htmlFor="compose-subject">Subject</label><input id="compose-subject" value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Enter email subject"/></div>
           <div className="compose-field"><label htmlFor="compose-body">Message</label><textarea id="compose-body" rows="11" value={body} onChange={(event) => setBody(event.target.value)} placeholder={"Dear {{name}},\n\nWrite your message here..."} /></div>
           <div className="compose-token-note"><strong>Personalization fields</strong><span>{"{{name}}"} · {"{{email}}"} · {"{{organization}}"}</span><small>These placeholders are kept in the draft and replaced for each recipient during a later sending phase.</small></div>
+          <section className="attachment-manager">
+            <div className="attachment-heading"><div><strong>Attachments</strong><small>Upload documents and select files to include with this draft.</small></div><span className="count-pill">{attachmentIds.length} selected</span></div>
+            <div className="attachment-upload-row">
+              <select aria-label="Attachment category" value={uploadCategory} onChange={(event) => setUploadCategory(event.target.value)}><option value="other">Other</option><option value="cv">CV / Resume</option><option value="transcripts">Transcript</option><option value="certificates">Certificate</option><option value="motivation-letters">Motivation letter</option></select>
+              <label className="primary-button attachment-upload-button">{uploading ? "Uploading..." : "Upload file"}<input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg" disabled={uploading} onChange={async (event) => {
+                const file = event.target.files?.[0]; if (!file) return;
+                const formData = new FormData(); formData.append("file", file); formData.append("category", uploadCategory);
+                setUploading(true); onError("");
+                try { const result = await request("/api/attachments", { method: "POST", body: formData }); setAttachments((current) => [...current, result.attachment]); setAttachmentIds((current) => [...current, result.attachment.id]); onMessage("Attachment uploaded locally."); }
+                catch (error) { onError(error.message); } finally { setUploading(false); event.target.value = ""; }
+              }}/></label>
+            </div>
+            <small className="muted-note">Maximum 10 MB per file. PDF, Word, Excel, CSV, TXT, PNG and JPG formats.</small>
+            <div className="attachment-list">{attachments.map((file) => <div className="attachment-row" key={file.id}>
+              <input type="checkbox" aria-label={"Attach " + file.originalName} checked={attachmentIds.includes(file.id)} onChange={(event) => setAttachmentIds((current) => event.target.checked ? [...current, file.id] : current.filter((id) => id !== file.id))}/>
+              <span className="attachment-file-icon">↗</span><span className="attachment-file-info"><strong>{file.originalName}</strong><small>{(file.size / 1024 / 1024).toFixed(2)} MB · {file.category}</small></span>
+              <a className="attachment-download" href={API + "/api/attachments/" + file.id + "/download"} target="_blank" rel="noreferrer">Download</a>
+              <button type="button" className="delete-action" onClick={async () => { if (!window.confirm("Delete this uploaded file?")) return; try { await request("/api/attachments/" + file.id, { method: "DELETE" }); setAttachments((current) => current.filter((item) => item.id !== file.id)); setAttachmentIds((current) => current.filter((id) => id !== file.id)); await refreshLists(); onMessage("Attachment deleted."); } catch (error) { onError(error.message); } }}>Delete</button>
+            </div>)}{!attachments.length && <div className="empty-state">No uploaded attachments yet.</div>}</div>
+          </section>
           <div className="compose-bottom"><span>{selectedRecipients.length} unique recipients selected</span><div><button className="secondary-button" onClick={() => setShowTemplateForm((value) => !value)}>Save as template</button><button className="primary-button" onClick={saveDraft} disabled={busy || (!subject.trim() && !body.trim())}>Save draft</button></div></div>
           {showTemplateForm && <form className="template-save-form" onSubmit={saveTemplate}><label>Template name<input required value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="e.g. University outreach"/></label><button className="primary-button" disabled={busy}>Save template</button></form>}
         </section>
