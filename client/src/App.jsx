@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import GroupsPage from "./GroupsPage.jsx";
 import ComposePage from "./ComposePage.jsx";
 import EmailHistoryPage from "./EmailHistoryPage.jsx";
+import CampaignsPage from "./CampaignsPage.jsx";
 import SettingsPage from "./SettingsPage.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -193,6 +194,7 @@ export default function App() {
           <button className={`nav-link ${page === "recipients" ? "active" : ""}`} onClick={() => setPage("recipients")}><span>♙</span> Recipients</button>
           <button className={`nav-link ${page === "groups" ? "active" : ""}`} onClick={() => setPage("groups")}><span>◫</span> Groups</button>
           <button className={`nav-link ${page === "compose" ? "active" : ""}`} onClick={() => setPage("compose")}><span>✉</span> Compose</button>
+          <button className={`nav-link ${page === "campaigns" ? "active" : ""}`} onClick={() => setPage("campaigns")}><span>▤</span> Campaigns</button>
           <span className="nav-link disabled"><span>⌁</span> Attachments <small>SOON</small></span>
           <button className={`nav-link ${page === "history" ? "active" : ""}`} onClick={() => setPage("history")}><span>◷</span> Email history</button>
           <button className={`nav-link ${page === "settings" ? "active" : ""}`} onClick={() => setPage("settings")}><span>⚙</span> Settings</button>
@@ -205,7 +207,7 @@ export default function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : page === "groups" ? "Groups" : page === "history" ? "Email history" : page === "settings" ? "Settings" : page === "groups" ? "Groups" : "Compose"}</h1></div>
+          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : page === "groups" ? "Groups" : page === "history" ? "Email history" : page === "settings" ? "Settings" : page === "campaigns" ? "Campaigns" : "Compose"}</h1></div>
           <div className="local-badge"><span /> Local workspace</div>
         </header>
 
@@ -285,7 +287,7 @@ export default function App() {
             </section>
           </>
         ) : (
-          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} />
+          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "campaigns" ? <CampaignsPage onError={setError} onMessage={setMessage} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} />
         )}
         <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
       </main>
