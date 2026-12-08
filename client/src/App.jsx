@@ -146,10 +146,10 @@ export default function App() {
       const data = await apiRequest("/api/recipients/import/preview", { method: "POST", body });
       setImportData(data);
       setMapping({
-        name: guessColumn(data.columns, ["name", "full name", "recipient", "contact name"]),
+        name: guessColumn(data.columns, ["name", "full name", "recipient", "contact name", "university name", "institution name"]),
         email: guessColumn(data.columns, ["email", "email address", "e-mail", "primary email"]),
         backupEmail: guessColumn(data.columns, ["backup email", "backup/dept email", "department email", "secondary email"]),
-        organization: guessColumn(data.columns, ["organization", "company", "university", "institution", "university name"]),
+        organization: guessColumn(data.columns, ["organization", "organization name", "company"]),
         category: guessColumn(data.columns, ["category", "priority group", "priority"]),
         notes: guessColumn(data.columns, ["notes", "note", "comments"])
       });
