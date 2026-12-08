@@ -114,7 +114,7 @@ export default function ComposePage({ onMessage, onError }) {
         body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds })
       });
       setQueueBatch(result.batch);
-      onMessage(result.batch.testMode ? "Queue created. Test mode will simulate delivery; no real email will be sent." : "Email batch added to the sending queue.");
+      onMessage(result.batch.testMode ? `Campaign created with ${result.batch.batchCount || 1} batch(es). Test mode will simulate delivery; no real email will be sent.` : `Campaign added to the queue in ${result.batch.batchCount || 1} batch(es).`);
     } catch (error) { onError(error.message); }
     finally { setBusy(false); }
   }
@@ -224,6 +224,7 @@ export default function ComposePage({ onMessage, onError }) {
         </div>
         <div className="queue-progress-meta"><strong>{queueBatch.completed || 0} / {queueBatch.total} processed</strong><span>{queueBatch.status.replaceAll("_", " ")}</span></div>
         <div className="queue-progress-track"><span style={{ width: (((queueBatch.completed || 0) / Math.max(queueBatch.total, 1)) * 100) + "%" }} /></div>
+        <div className="campaign-batch-list"><div className="campaign-batch-heading"><strong>{queueBatch.batchCount || queueBatch.batchGroups?.length || 1} campaign batch(es)</strong><small>Up to {queueBatch.batchSize || 100} recipients per batch</small></div>{(queueBatch.batchGroups || []).map((group) => <div className="campaign-batch-row" key={group.number}><span><strong>Batch {group.number}</strong><small>Recipients {group.start}–{group.end}</small></span><span>{group.completed}/{group.total} processed</span><span className={"queue-status " + group.status}>{group.status.replaceAll("_", " ")}</span></div>)}</div>
         <div className="queue-counts"><span>Queued: {queueBatch.queued || 0}</span><span>Sending: {queueBatch.sending || 0}</span><span>Sent: {queueBatch.sent || 0}</span><span>Failed: {queueBatch.failed || 0}</span></div>
         <div className="queue-results">{queueBatch.items?.map((item) => <div className="queue-result-row" key={item.id}><span className={"queue-status " + item.status}>{item.status}</span><span>{item.recipientName || item.recipientEmail}</span><small>{item.error || item.recipientEmail}</small></div>)}</div>
       </section>}
