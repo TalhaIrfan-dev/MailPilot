@@ -13,6 +13,7 @@ MailPilot is a local-first email management application for importing recipients
 - **Phase 5:** Upload, categorize, download, select, and delete local email attachments; attachment selections are saved with drafts.
 - **Phase 6:** Configure SMTP, personalize and send separate messages per recipient, attach local files, and record delivery results. JSON test transport is the safe default.
 - **Phase 7:** Queue individual messages in JSON storage, process them sequentially with a configurable delay, view live progress and per-recipient results, and pause/resume active batches.
+- **Phase 8:** Review searchable email history, filter by status and batch, inspect individual delivery outcomes, and view dashboard delivery metrics.
 
 ## Technology stack
 
@@ -294,3 +295,10 @@ MailPilot/
 9. Settings, testing, and documentation
 
 Automated email tests must use a mock/test transport. They must never send real emails.
+
+
+## Email history and dashboard
+
+The Email history page reads individual message outcomes from `server/data/email-history.json` and batch summaries from the queue and legacy batch JSON files. Search matches recipient name, email, subject, and error details. Filters narrow the list by status or batch. The page refreshes periodically while open.
+
+Dashboard delivery metrics summarize recorded messages and current queue counts. A message marked sent in JSON test mode is only a generated test message; it is not an actual email delivery. SMTP success means the configured transport accepted the message, not that it reached the recipient's inbox.
