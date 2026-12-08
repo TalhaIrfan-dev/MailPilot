@@ -56,7 +56,7 @@ MailPilot is **local-first**: application records are stored as JSON files on th
   <tr>
     <td width="50%">
       <h3>📇 Contact management</h3>
-      Import Excel and CSV files, preview rows, map columns, validate records, search, edit, and manage contacts.
+      Import Excel and CSV files, preview rows, map columns including primary/backup email and category, validate records, search, edit, and manage contacts.
     </td>
     <td width="50%">
       <h3>👥 Recipient groups</h3>
