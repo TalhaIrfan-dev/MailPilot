@@ -14,6 +14,7 @@ MailPilot is a local-first email management application for importing recipients
 - **Phase 6:** Configure SMTP, personalize and send separate messages per recipient, attach local files, and record delivery results. JSON test transport is the safe default.
 - **Phase 7:** Queue individual messages in JSON storage, process them sequentially with a configurable delay, view live progress and per-recipient results, and pause/resume active batches.
 - **Phase 8:** Review searchable email history, filter by status and batch, inspect individual delivery outcomes, and view dashboard delivery metrics.
+- **Phase 9:** Schedule emails for a future date/time, review upcoming jobs, cancel before processing, and automatically transfer due messages into the sending queue.
 
 ## Technology stack
 
@@ -302,3 +303,17 @@ Automated email tests must use a mock/test transport. They must never send real 
 The Email history page reads individual message outcomes from `server/data/email-history.json` and batch summaries from the queue and legacy batch JSON files. Search matches recipient name, email, subject, and error details. Filters narrow the list by status or batch. The page refreshes periodically while open.
 
 Dashboard delivery metrics summarize recorded messages and current queue counts. A message marked sent in JSON test mode is only a generated test message; it is not an actual email delivery. SMTP success means the configured transport accepted the message, not that it reached the recipient's inbox.
+
+
+## Scheduled email sending
+
+Compose supports scheduling a message for a future date and time. Scheduled jobs store a snapshot of selected recipients and attachment metadata in `server/data/scheduled-emails.json`, so later group edits do not silently change an already scheduled message. The scheduler checks due jobs at the interval configured by `EMAIL_SCHEDULER_INTERVAL_MS` (default 5000 ms) and transfers them into the existing sequential sending queue. A job can be cancelled only while its status is `scheduled`; once processing begins, cancellation is no longer available.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/email/schedule` | Create a scheduled job with subject/body, recipientIds/groupIds, attachmentIds, and ISO `scheduledAt` |
+| GET | `/api/email/scheduled` | List scheduled jobs and statuses |
+| GET | `/api/email/scheduled/:id` | Read one scheduled job |
+| DELETE | `/api/email/scheduled/:id` | Cancel a job that is still scheduled |
+
+The scheduler and queue run inside the single Node.js backend process. Run one backend instance only; this JSON-backed scheduler is not a distributed multi-instance service. JSON test transport remains the default and does not send real email.
