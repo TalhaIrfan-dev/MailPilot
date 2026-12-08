@@ -40,7 +40,7 @@ function summarize(batch) {
       status: done === items.length ? ((groupCounts.failed || 0) ? "completed_with_errors" : "completed") : (groupCounts.sending ? "sending" : (done ? "in_progress" : "queued"))
     });
   }
-  return { ...batch, batchGroups, batchCount: batchGroups.length, queued: counts.queued || 0, sending: counts.sending || 0, sent: counts.sent || 0, failed: counts.failed || 0, completed: (counts.sent || 0) + (counts.failed || 0) };
+  return { ...batch, batchGroups, batchCount: batchGroups.length, queued: counts.queued || 0, sending: counts.sending || 0, sent: counts.sent || 0, failed: counts.failed || 0, cancelled: counts.cancelled || 0, completed: (counts.sent || 0) + (counts.failed || 0) };
 }
 async function runWorker() {
   if (workerRunning) return;
@@ -62,18 +62,22 @@ async function runWorker() {
         await updateBatch(batch.id, (current) => ({ ...current, status: current.items.some((item) => item.status === "failed") ? "completed_with_errors" : "completed", completedAt: new Date().toISOString() }));
         continue;
       }
-      await updateBatch(batch.id, (current) => ({
+      await updateBatch(batch.id, (current) => current.status === "terminated" ? current : ({
         ...current, status: "sending",
         items: current.items.map((item) => item.id === next.id ? { ...item, status: "sending", startedAt: new Date().toISOString() } : item)
       }));
+      const beforeSend = (await readJson(dataFiles.emailQueue)).find((item) => item.id === batch.id);
+      if (beforeSend?.status === "terminated" || beforeSend?.items.find((item) => item.id === next.id)?.status !== "sending") break;
       const result = await sendQueuedMessage(batch.id, next.recipient, batch.subject, batch.body, batch.attachments);
       await updateJson(dataFiles.emailHistory, (history) => [result, ...history]);
       await updateBatch(batch.id, (current) => {
         const items = current.items.map((item) => item.id === next.id ? { ...item, ...result, status: result.status, completedAt: new Date().toISOString() } : item);
         const remaining = items.some((item) => item.status === "queued" || item.status === "sending");
-        return { ...current, items, status: current.status === "paused" ? "paused" : (remaining ? "queued" : (items.some((item) => item.status === "failed") ? "completed_with_errors" : "completed")), updatedAt: new Date().toISOString(), ...(!remaining ? { completedAt: new Date().toISOString() } : {}) };
+        const status = current.status === "terminated" ? "terminated" : (current.status === "paused" ? "paused" : (remaining ? "queued" : (items.some((item) => item.status === "failed") ? "completed_with_errors" : "completed")));
+        return { ...current, items, status, updatedAt: new Date().toISOString(), ...(!remaining || status === "terminated" ? { completedAt: new Date().toISOString() } : {}) };
       });
       const latest = (await readJson(dataFiles.emailQueue)).find((item) => item.id === batch.id);
+      if (latest?.status === "terminated") break;
       if (latest?.status === "paused") continue;
       if (latest?.items.some((item) => item.status === "queued")) await wait(latest.delayMs);
     }
@@ -152,5 +156,17 @@ export async function resumeQueueBatch(id) {
     return { ...current, status: "queued", updatedAt: new Date().toISOString() };
   });
   runWorker();
+  return summarize(batch);
+}
+export async function terminateQueueBatch(id) {
+  const batch = await updateBatch(id, (current) => {
+    if (!["queued", "sending", "paused", "waiting_next_batch"].includes(current.status)) {
+      fail("Only an active campaign can be terminated.", 409);
+    }
+    const items = current.items.map((item) => item.status === "queued"
+      ? { ...item, status: "cancelled", cancelledAt: new Date().toISOString() }
+      : item);
+    return { ...current, items, status: "terminated", terminatedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  });
   return summarize(batch);
 }
