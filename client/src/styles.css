@@ -296,3 +296,9 @@ td strong { font-size: 11px; }
 .clear-selection-button { border:1px solid var(--line); background:var(--surface); color:var(--text); }
 .recipient-selection-buttons button:disabled { opacity:.45; cursor:not-allowed; }
 .recipient-picker-actions { flex-wrap:wrap; }
+
+
+/* Warning shown when reopening drafts with deleted recipient references */
+.draft-recipient-warning { position:relative; display:flex; flex-direction:column; gap:5px; margin:0 0 18px; padding:14px 44px 14px 16px; border:1px solid #f0c979; border-radius:10px; background:#fff8e8; color:#76510d; font-size:13px; line-height:1.5; }
+.draft-recipient-warning strong { font-size:13px; }
+.draft-recipient-warning button { position:absolute; top:9px; right:12px; border:0; background:transparent; color:inherit; font-size:21px; cursor:pointer; }
