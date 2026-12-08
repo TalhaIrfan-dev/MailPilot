@@ -9,6 +9,7 @@ import groupRoutes from "./routes/groupRoutes.js";
 import composerRoutes from "./routes/composerRoutes.js";
 import attachmentRoutes from "./routes/attachmentRoutes.js";
 import emailRoutes from "./routes/emailRoutes.js";
+import { initializeEmailQueue } from "./services/emailQueueService.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -36,6 +37,7 @@ app.use(errorHandler);
 async function startServer() {
   try {
     await initializeStorage();
+    await initializeEmailQueue();
     app.listen(env.port, () => {
       console.log(`MailPilot API running at http://localhost:${env.port}`);
     });
