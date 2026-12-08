@@ -1,0 +1,163 @@
+import { useEffect, useMemo, useState } from "react";
+
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+async function request(path, options = {}) {
+  const response = await fetch(API + path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Request failed.");
+  return data;
+}
+function previewText(value, recipient) {
+  return String(value || "")
+    .replace(/{{\s*name\s*}}/gi, recipient?.name || "Recipient name")
+    .replace(/{{\s*email\s*}}/gi, recipient?.email || "recipient@example.com")
+    .replace(/{{\s*organization\s*}}/gi, recipient?.organization || "Organization");
+}
+
+export default function ComposePage({ onMessage, onError }) {
+  const [recipients, setRecipients] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [drafts, setDrafts] = useState([]);
+  const [recipientIds, setRecipientIds] = useState([]);
+  const [groupIds, setGroupIds] = useState([]);
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [templateId, setTemplateId] = useState("");
+  const [draftId, setDraftId] = useState(null);
+  const [templateName, setTemplateName] = useState("");
+  const [showTemplateForm, setShowTemplateForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [previewRecipientId, setPreviewRecipientId] = useState("");
+
+  async function refreshLists() {
+    const [r, g, t, d] = await Promise.all([
+      request("/api/recipients"), request("/api/groups"),
+      request("/api/composer/templates"), request("/api/composer/drafts")
+    ]);
+    setRecipients(r.recipients); setGroups(g.groups); setTemplates(t.templates); setDrafts(d.drafts);
+  }
+  useEffect(() => {
+    refreshLists().catch((error) => onError(error.message));
+  }, []);
+
+  const selectedRecipients = useMemo(() => {
+    const ids = new Set(recipientIds);
+    groups.filter((group) => groupIds.includes(group.id)).forEach((group) => {
+      group.recipientIds.forEach((id) => ids.add(id));
+    });
+    return recipients.filter((recipient) => ids.has(recipient.id));
+  }, [recipients, groups, recipientIds, groupIds]);
+  const previewRecipient = recipients.find((item) => item.id === previewRecipientId) || selectedRecipients[0] || null;
+
+  function resetComposer() {
+    setDraftId(null); setTemplateId(""); setSubject(""); setBody("");
+    setRecipientIds([]); setGroupIds([]); setPreviewRecipientId("");
+  }
+  async function saveDraft() {
+    setBusy(true); onError("");
+    try {
+      const payload = { subject, body, recipientIds, groupIds, templateId };
+      const data = await request(draftId ? `/api/composer/drafts/${draftId}` : "/api/composer/drafts", {
+        method: draftId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      setDraftId(data.draft.id);
+      await refreshLists();
+      onMessage("Draft saved locally.");
+    } catch (error) { onError(error.message); }
+    finally { setBusy(false); }
+  }
+  async function loadDraft(id) {
+    try {
+      const data = await request(`/api/composer/drafts/${id}`);
+      const draft = data.draft;
+      setDraftId(draft.id); setSubject(draft.subject); setBody(draft.body);
+      setRecipientIds(draft.recipientIds || []); setGroupIds(draft.groupIds || []);
+      setTemplateId(draft.templateId || "");
+      onMessage("Draft loaded.");
+    } catch (error) { onError(error.message); }
+  }
+  async function removeDraft(id) {
+    try {
+      await request(`/api/composer/drafts/${id}`, { method: "DELETE" });
+      if (draftId === id) resetComposer();
+      await refreshLists(); onMessage("Draft deleted.");
+    } catch (error) { onError(error.message); }
+  }
+  function applyTemplate(id) {
+    const template = templates.find((item) => item.id === id);
+    if (!template) { setTemplateId(""); return; }
+    setTemplateId(id); setSubject(template.subject); setBody(template.body);
+  }
+  async function saveTemplate(event) {
+    event.preventDefault(); setBusy(true); onError("");
+    try {
+      await request("/api/composer/templates", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: templateName, subject, body })
+      });
+      setTemplateName(""); setShowTemplateForm(false);
+      await refreshLists(); onMessage("Template saved.");
+    } catch (error) { onError(error.message); }
+    finally { setBusy(false); }
+  }
+  async function removeTemplate(id) {
+    try {
+      await request(`/api/composer/templates/${id}`, { method: "DELETE" });
+      if (templateId === id) setTemplateId("");
+      await refreshLists(); onMessage("Template deleted.");
+    } catch (error) { onError(error.message); }
+  }
+
+  return (
+    <>
+      <section className="recipients-toolbar">
+        <div><div className="eyebrow">MESSAGE WORKSPACE</div><h2>Compose an email</h2><p>Prepare personalized messages and save them for sending later.</p></div>
+        <div className="toolbar-actions"><button className="secondary-button" onClick={resetComposer}>New message</button><button className="primary-button" onClick={saveDraft} disabled={busy || (!subject.trim() && !body.trim())}>{busy ? "Saving..." : "Save draft"}</button></div>
+      </section>
+
+      <div className="compose-layout">
+        <section className="panel compose-editor">
+          <div className="form-heading"><div><h3>Message details</h3><p>Choose recipients, then write your subject and message.</p></div>{draftId && <span className="count-pill">Draft saved</span>}</div>
+          <div className="compose-field"><label>Recipient groups</label>
+            <div className="compose-choice-list">
+              {groups.map((group) => <label key={group.id}><input type="checkbox" checked={groupIds.includes(group.id)} onChange={(event) => setGroupIds((current) => event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id))}/><span>{group.name}<small>{group.recipientCount} contacts</small></span></label>)}
+              {!groups.length && <small className="muted-note">No groups created yet.</small>}
+            </div>
+          </div>
+          <div className="compose-field"><label>Individual recipients</label>
+            <div className="compose-choice-list recipient-choice-list">
+              {recipients.map((recipient) => <label key={recipient.id}><input type="checkbox" checked={recipientIds.includes(recipient.id)} onChange={(event) => setRecipientIds((current) => event.target.checked ? [...current, recipient.id] : current.filter((id) => id !== recipient.id))}/><span>{recipient.name}<small>{recipient.email}</small></span></label>)}
+              {!recipients.length && <small className="muted-note">Add recipients from the Recipients section first.</small>}
+            </div>
+          </div>
+          <div className="compose-field"><label htmlFor="compose-template">Use a saved template</label>
+            <select id="compose-template" value={templateId} onChange={(event) => applyTemplate(event.target.value)}><option value="">Choose a template (optional)</option>{templates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+          </div>
+          <div className="compose-field"><label htmlFor="compose-subject">Subject</label><input id="compose-subject" value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Enter email subject"/></div>
+          <div className="compose-field"><label htmlFor="compose-body">Message</label><textarea id="compose-body" rows="11" value={body} onChange={(event) => setBody(event.target.value)} placeholder={"Dear {{name}},\n\nWrite your message here..."} /></div>
+          <div className="compose-token-note"><strong>Personalization fields</strong><span>{"{{name}}"} · {"{{email}}"} · {"{{organization}}"}</span><small>These placeholders are kept in the draft and replaced for each recipient during a later sending phase.</small></div>
+          <div className="compose-bottom"><span>{selectedRecipients.length} unique recipients selected</span><div><button className="secondary-button" onClick={() => setShowTemplateForm((value) => !value)}>Save as template</button><button className="primary-button" onClick={saveDraft} disabled={busy || (!subject.trim() && !body.trim())}>Save draft</button></div></div>
+          {showTemplateForm && <form className="template-save-form" onSubmit={saveTemplate}><label>Template name<input required value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="e.g. University outreach"/></label><button className="primary-button" disabled={busy}>Save template</button></form>}
+        </section>
+
+        <aside className="compose-side">
+          <section className="panel preview-panel"><div className="form-heading"><div><div className="eyebrow">LIVE PREVIEW</div><h3>Message preview</h3></div></div>
+            {selectedRecipients.length > 1 && <label className="preview-select">Preview recipient<select value={previewRecipient?.id || ""} onChange={(event) => setPreviewRecipientId(event.target.value)}>{selectedRecipients.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+            <div className="email-preview"><div><small>TO</small><span>{previewRecipient?.email || "recipient@example.com"}</span></div><div><small>SUBJECT</small><strong>{previewText(subject, previewRecipient) || "Your subject will appear here"}</strong></div><p>{previewText(body, previewRecipient) || "Your message preview will appear here."}</p></div>
+            {!selectedRecipients.length && <small className="muted-note">Select recipients or a group to preview personalization.</small>}
+          </section>
+          <section className="panel saved-items-panel"><div className="form-heading"><div><h3>Saved drafts</h3><p>{drafts.length} saved</p></div></div>
+            {drafts.map((draft) => <div className="saved-item" key={draft.id}><button onClick={() => loadDraft(draft.id)}><strong>{draft.subject || "Untitled draft"}</strong><small>{new Date(draft.updatedAt).toLocaleString()}</small></button><button className="delete-action" onClick={() => removeDraft(draft.id)}>Delete</button></div>)}
+            {!drafts.length && <div className="empty-state">No saved drafts yet.</div>}
+          </section>
+          <section className="panel saved-items-panel"><div className="form-heading"><div><h3>Templates</h3><p>{templates.length} saved</p></div></div>
+            {templates.map((item) => <div className="saved-item" key={item.id}><button onClick={() => applyTemplate(item.id)}><strong>{item.name}</strong><small>{item.subject}</small></button><button className="delete-action" onClick={() => removeTemplate(item.id)}>Delete</button></div>)}
+            {!templates.length && <div className="empty-state">Save a message as a template to reuse it.</div>}
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}
