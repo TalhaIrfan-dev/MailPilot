@@ -50,7 +50,7 @@ async function runWorker() {
       await updateBatch(batch.id, (current) => {
         const items = current.items.map((item) => item.id === next.id ? { ...item, ...result, status: result.status, completedAt: new Date().toISOString() } : item);
         const remaining = items.some((item) => item.status === "queued" || item.status === "sending");
-        return { ...current, items, status: remaining ? "queued" : (items.some((item) => item.status === "failed") ? "completed_with_errors" : "completed"), updatedAt: new Date().toISOString(), ...(!remaining ? { completedAt: new Date().toISOString() } : {}) };
+        return { ...current, items, status: current.status === "paused" ? "paused" : (remaining ? "queued" : (items.some((item) => item.status === "failed") ? "completed_with_errors" : "completed")), updatedAt: new Date().toISOString(), ...(!remaining ? { completedAt: new Date().toISOString() } : {}) };
       });
       const latest = (await readJson(dataFiles.emailQueue)).find((item) => item.id === batch.id);
       if (latest?.status === "paused") continue;
