@@ -1,0 +1,38 @@
+import "./config/env.js";
+import express from "express";
+import cors from "cors";
+import { env } from "./config/env.js";
+import { initializeStorage } from "./services/jsonStore.js";
+import healthRoutes from "./routes/healthRoutes.js";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+
+const app = express();
+
+app.use(cors({ origin: env.clientOrigin }));
+app.use(express.json({ limit: "1mb" }));
+
+app.get("/", (_request, response) => {
+  response.json({
+    name: "MailPilot",
+    tagline: "Your emails, organized and delivered.",
+    api: "/api/health"
+  });
+});
+
+app.use("/api/health", healthRoutes);
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+async function startServer() {
+  try {
+    await initializeStorage();
+    app.listen(env.port, () => {
+      console.log(`MailPilot API running at http://localhost:${env.port}`);
+    });
+  } catch (error) {
+    console.error("MailPilot could not start:", error.message);
+    process.exit(1);
+  }
+}
+
+startServer();
