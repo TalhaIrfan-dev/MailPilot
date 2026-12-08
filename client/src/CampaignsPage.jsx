@@ -29,7 +29,7 @@ export default function CampaignsPage({ onError, onMessage }) {
   }, [refreshCampaigns]);
 
   useEffect(() => {
-    const hasActive = campaigns.some((item) => ["queued", "sending", "paused"].includes(item.status));
+    const hasActive = campaigns.some((item) => ["queued", "sending", "paused"].includes(item.status) || (item.status === "terminated" && (item.sending || 0) > 0));
     if (!hasActive) return undefined;
     const timer = window.setInterval(refreshCampaigns, 2000);
     return () => window.clearInterval(timer);
@@ -40,7 +40,7 @@ export default function CampaignsPage({ onError, onMessage }) {
     try {
       const result = await request(`/api/email/queue/${id}/${action}`, { method: "POST" });
       setCampaigns((current) => current.map((item) => item.id === id ? result.batch : item));
-      onMessage(action === "pause" ? "Campaign paused." : "Campaign resumed.");
+      onMessage(action === "pause" ? "Campaign paused." : action === "resume" ? "Campaign resumed." : action === "terminate" ? "Campaign terminated. Remaining queued recipients were cancelled." : "Next batch started.");
     } catch (error) {
       onError(error.message);
     } finally {
@@ -66,12 +66,12 @@ export default function CampaignsPage({ onError, onMessage }) {
                 <span className={"campaign-state " + campaign.status}>{String(campaign.status || "unknown").replaceAll("_", " ")}</span>
                 {["queued", "sending"].includes(campaign.status) && <button className="secondary-button" disabled={busyId === campaign.id} onClick={() => controlCampaign(campaign.id, "pause")}>Pause</button>}
                 {campaign.status === "paused" && <button className="primary-button" disabled={busyId === campaign.id} onClick={() => controlCampaign(campaign.id, "resume")}>Resume</button>}
-                {campaign.status === "waiting_next_batch" && <button className="primary-button" disabled={busyId === campaign.id} onClick={() => controlCampaign(campaign.id, "next")}>Start batch {Number(campaign.currentBatchNumber || 1) + 1}</button>}
+                {campaign.status === "waiting_next_batch" && <button className="primary-button" disabled={busyId === campaign.id} onClick={() => controlCampaign(campaign.id, "next")}>Start batch {Number(campaign.currentBatchNumber || 1) + 1}</button>}\n                {["queued", "sending", "paused", "waiting_next_batch"].includes(campaign.status) && <button className="danger-button" disabled={busyId === campaign.id} onClick={() => { if (window.confirm("Terminate this campaign? Remaining queued emails will be cancelled. An email already being sent may still finish. This cannot be undone.")) controlCampaign(campaign.id, "terminate"); }}>Terminate</button>}
               </div>
             </div>
             <div className="campaign-progress-summary"><strong>{campaign.completed || 0} / {campaign.total} processed</strong><strong>{percent}%</strong></div>
             <div className="queue-progress-track"><span style={{ width: percent + "%" }} /></div>
-            <div className="campaign-metrics"><span>Queued <strong>{campaign.queued || 0}</strong></span><span>Sending <strong>{campaign.sending || 0}</strong></span><span>Sent <strong>{campaign.sent || 0}</strong></span><span>Failed <strong>{campaign.failed || 0}</strong></span></div>
+            <div className="campaign-metrics"><span>Queued <strong>{campaign.queued || 0}</strong></span><span>Sending <strong>{campaign.sending || 0}</strong></span><span>Sent <strong>{campaign.sent || 0}</strong></span><span>Failed <strong>{campaign.failed || 0}</strong></span><span>Cancelled <strong>{campaign.cancelled || 0}</strong></span></div>
             <div className="campaign-batch-list">
               <div className="campaign-batch-heading"><strong>{campaign.batchCount || campaign.batchGroups?.length || 1} batch(es)</strong><small>{campaign.batchMode === "manual" ? "Manual batch progression" : "Automatic batch progression"} · Up to {campaign.batchSize || 100} per batch</small></div>
               {(campaign.batchGroups || []).map((group) => <div className="campaign-batch-row" key={group.number}><span><strong>Batch {group.number}</strong><small>Recipients {group.start}–{group.end}</small></span><span>{group.completed}/{group.total} processed</span><span className={"queue-status " + group.status}>{String(group.status).replaceAll("_", " ")}</span></div>)}
