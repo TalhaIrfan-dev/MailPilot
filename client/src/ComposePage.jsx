@@ -34,6 +34,7 @@ export default function ComposePage({ onMessage, onError }) {
   const [templateName, setTemplateName] = useState("");
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [batchMode, setBatchMode] = useState("automatic");
   const [previewRecipientId, setPreviewRecipientId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const [scheduledEmails, setScheduledEmails] = useState([]);
@@ -100,7 +101,7 @@ export default function ComposePage({ onMessage, onError }) {
     try {
       const result = await request("/api/email/queue", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds })
+        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds, batchMode })
       });
       onMessage(result.batch.testMode ? `Campaign created with ${result.batch.batchCount || 1} batch(es). Test mode will simulate delivery; no real email will be sent.` : `Campaign added to the queue in ${result.batch.batchCount || 1} batch(es).`);
     } catch (error) { onError(error.message); }
@@ -200,6 +201,7 @@ export default function ComposePage({ onMessage, onError }) {
       <div className="compose-layout">
         <section className="panel compose-editor">
           <div className="form-heading"><div><h3>Message details</h3><p>Choose recipients, then write your subject and message.</p></div>{draftId && <span className="count-pill">Draft saved</span>}</div>
+          <div className="compose-field"><label>When should the next batch start?</label><select value={batchMode} onChange={(event) => setBatchMode(event.target.value)}><option value="automatic">Automatically after the previous batch completes</option><option value="manual">I will start each next batch manually</option></select><small>Applies when your recipients require more than one batch.</small></div>
           <div className="compose-field"><label>Recipient groups</label>
             <div className="compose-choice-list">
               {groups.map((group) => <label key={group.id}><input type="checkbox" checked={groupIds.includes(group.id)} onChange={(event) => setGroupIds((current) => event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id))}/><span>{group.name}<small>{group.recipientCount} contacts</small></span></label>)}
