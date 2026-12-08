@@ -157,10 +157,13 @@ export default function ComposePage({ onMessage, onError }) {
       const savedAttachmentIds = draft.attachmentIds || [];
       const availableRecipientIds = savedRecipientIds.filter((id) => recipients.some((item) => item.id === id));
       const missingRecipientCount = savedRecipientIds.length - availableRecipientIds.length;
-      const availableGroupIds = savedGroupIds.filter((id) => groups.some((item) => item.id === id));
+      const existingSavedGroups = groups.filter((item) => savedGroupIds.includes(item.id));
+      const groupsWithAvailableMembers = existingSavedGroups.filter((group) => (group.recipientIds || []).every((id) => recipients.some((item) => item.id === id)));
+      const availableGroupIds = groupsWithAvailableMembers.map((group) => group.id);
       const missingGroupCount = savedGroupIds.length - availableGroupIds.length;
-      const selectedGroupMembers = groups.filter((group) => availableGroupIds.includes(group.id)).flatMap((group) => group.recipientIds || []);
-      const missingGroupMemberCount = [...new Set(selectedGroupMembers)].filter((id) => !recipients.some((item) => item.id === id)).length;
+      const missingGroupMemberCount = existingSavedGroups
+        .filter((group) => !groupsWithAvailableMembers.some((item) => item.id === group.id))
+        .reduce((total, group) => total + (group.recipientIds || []).filter((id) => !recipients.some((item) => item.id === id)).length, 0);
       const availableAttachmentIds = savedAttachmentIds.filter((id) => attachments.some((item) => item.id === id));
       const missingAttachmentCount = savedAttachmentIds.length - availableAttachmentIds.length;
       const warnings = [];
