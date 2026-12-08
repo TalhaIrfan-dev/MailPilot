@@ -1,0 +1,221 @@
+# MailPilot — System User Guide
+
+This guide explains how to use the MailPilot interface after installation and startup.
+
+- Installation and SMTP configuration: [Setup & Configuration Guide](SETUP_AND_USER_GUIDE.md)
+- Project overview: [README.md](../README.md)
+
+## 1. Open the workspace
+
+Start MailPilot from the project folder:
+
+```bash
+npm run dev
+```
+
+Open http://localhost:5173 in your browser. Keep the terminal running while using the application. The API status appears near the bottom of the sidebar; it should show **online**.
+
+The left navigation contains:
+
+| Page | Purpose |
+|---|---|
+| Dashboard | Workspace overview and quick statistics |
+| Recipients | Add, import, search, edit, and delete contacts |
+| Groups | Organize contacts into reusable recipient groups |
+| Compose | Prepare messages, select recipients, save drafts/templates, schedule or queue messages |
+| Campaigns | Monitor queued campaigns and control batch progression |
+| Email history | Review individual message outcomes |
+| Settings | Configure workspace preferences |
+
+The Attachments navigation item may appear as **Soon**; attachment upload and selection are available inside Compose.
+
+## 2. Dashboard
+
+The Dashboard is the starting page. It summarizes saved recipients, organizations, and email activity. Use the left navigation to move to another workspace page.
+
+## 3. Manage recipients
+
+### Add a contact
+
+1. Open **Recipients**.
+2. Select **Add recipient**.
+3. Enter the person's name and primary email address.
+4. Optionally enter Backup Email, Organization, Category, and Notes.
+5. Save the contact.
+
+The primary Email is used by the current sending workflow. Backup Email is stored as an alternate contact detail; it is not automatically used as a fallback destination.
+
+### Import an Excel or CSV list
+
+1. Prepare an `.xlsx`, `.xls`, or `.csv` file.
+2. Include a name column and a primary email column. Optional columns can include Backup Email, Organization, Category, and Notes.
+3. On **Recipients**, select **Import Excel** and choose the file.
+4. Review the preview and map each source column to the matching MailPilot field.
+5. Confirm the import.
+6. Read the summary showing imported, duplicate, and invalid rows.
+
+Use the sample CSV template linked on the Recipients page. The preview shows up to ten rows. Invalid rows and duplicate primary email addresses are skipped.
+
+### Search, edit, or delete
+
+Use the search field to find contacts. Use a contact's edit action to update its details. Deleting a contact removes it from the local contact list. Review group membership and saved drafts if you later see unavailable selections.
+
+## 4. Organize recipients into groups
+
+1. Open **Groups**.
+2. Create a group and provide a descriptive name.
+3. Select the contacts to include.
+4. Save the group.
+5. Reopen the group when you need to review or change its membership.
+
+Groups let you select a set of contacts together in Compose. A contact may belong to more than one group. Selecting the same contact directly and through a group does not intentionally create duplicate queue recipients.
+
+## 5. Compose a message
+
+1. Open **Compose**.
+2. Choose the batch progression setting:
+   - **Automatically after the previous batch completes**: subsequent batches begin automatically.
+   - **I will start each next batch manually**: the campaign waits after each batch until you start the next one on Campaigns.
+3. Select one or more recipient groups, individual contacts, or both.
+4. Use **Select all contacts** to select all contacts, or **Clear selection** to clear direct contact selections.
+5. Search the contact list when needed.
+6. Choose a saved template if you want to use one.
+7. Enter the subject and message body.
+8. Review the live preview for a selected recipient.
+
+### Personalization
+
+Use these placeholders in the subject or body:
+
+| Placeholder | Replaced with |
+|---|---|
+| `{{name}}` | Recipient's name |
+| `{{email}}` | Recipient's primary email address |
+| `{{organization}}` | Recipient's organization |
+
+Example:
+
+```text
+Dear {{name}},
+
+I am contacting you at {{organization}}.
+
+Kind regards,
+Your Name
+```
+
+MailPilot prepares an individual message for each selected recipient. Review the preview and message content before sending.
+
+## 6. Save drafts and templates
+
+### Drafts
+
+1. Prepare your subject, body, recipient/group selections, and attachments.
+2. Select **Save draft**.
+3. Find the saved item in **Saved drafts** on Compose.
+4. Select it to restore the message.
+
+Drafts store selected contact, group, and attachment IDs. If an item was deleted after the draft was saved, MailPilot cannot restore that selection. Review any warning and select valid replacements before sending.
+
+### Templates
+
+1. Prepare a reusable subject and message.
+2. Select **Save as template**.
+3. Enter a template name and save.
+4. Later, choose the template from **Use a saved template** in Compose.
+5. Review and edit the content for the current campaign.
+
+Templates save message content, not a guarantee that old recipient selections or attachments will be present.
+
+## 7. Add attachments
+
+1. In Compose, expand **Add attachments**.
+2. Choose a category, such as CV / Resume, Transcript, Certificate, Motivation letter, or Other.
+3. Select **Upload file** and choose a supported file.
+4. Tick the file to attach it to the current message.
+5. Use Download to inspect it or Delete to remove it from local storage.
+
+The per-file upload limit is 10 MB. Supported types include PDF, Word, Excel, CSV, TXT, PNG, JPG, and JPEG. Only attach files you are authorized to share.
+
+## 8. Schedule an email
+
+1. Compose the message and select recipients/groups.
+2. Expand **Schedule this email**.
+3. Choose a future date and time.
+4. Select **Schedule email**.
+5. Review the scheduled item in the Scheduled emails area on Compose.
+6. Select **Cancel** while its status is still scheduled if you no longer want it sent.
+
+When due, the scheduler transfers the job to the sending queue. Once it has entered queue processing, the scheduled-job cancellation action is no longer available.
+
+## 9. Queue a campaign
+
+Before queueing, check the subject, body, recipient count, preview, and attachments. Select **Send individually** and confirm the prompt.
+
+- With `EMAIL_TRANSPORT=json`, MailPilot simulates message generation. No real email is delivered.
+- With `EMAIL_TRANSPORT=smtp`, the backend attempts real delivery using the SMTP settings in `server/.env`.
+
+For SMTP setup, sender identity, and credential safety, follow the [Setup & Configuration Guide](SETUP_AND_USER_GUIDE.md). Always test with an address you control before sending to a large list.
+
+## 10. Monitor and control campaigns
+
+Open **Campaigns** from the left navigation. Campaign cards show the subject, mode (JSON test or SMTP), creation time, recipient count, progress, current status, and batch breakdown.
+
+Each campaign shows counts for queued, sending, sent, failed, and cancelled recipients. Expand **Recipient results** to inspect the result for each contact.
+
+### Automatic progression
+
+If Automatic was selected in Compose, the worker continues to later batches after the current batch finishes. No manual action is required to advance the batch.
+
+### Manual progression
+
+If Manual was selected, the campaign changes to **Waiting next batch** after completing the current batch. Select **Start batch N** on that campaign card when you are ready to continue.
+
+### Pause and resume
+
+- Select **Pause** to pause an active campaign.
+- Select **Resume** to continue a paused campaign.
+
+An email already being processed may finish before a pause takes effect.
+
+### Terminate
+
+Select **Terminate** and confirm the warning to stop a campaign. Remaining queued recipients are marked **cancelled**. An email already being sent may still finish, and emails already sent cannot be recalled. Termination cannot be undone.
+
+## 11. Email history
+
+Open **Email history** to review individual message records and their outcomes. Use the available search and filters to find a recipient, subject, status, or error. A successful JSON test result means the test transport generated the message; it does not mean the recipient received an email. An SMTP server accepting a message also does not guarantee inbox placement.
+
+## 12. Settings
+
+Open **Settings** to change available workspace preferences, including:
+
+- Sender display-name preference
+- Light or dark theme
+- Default delay between queued emails
+- Maximum recipients per batch (1–100)
+- Maximum attachment-size preference
+- Email signature preference
+
+The current upload route enforces a 10 MB per-file limit. The signature preference is stored but is not automatically appended to messages yet.
+
+SMTP credentials are not configured on the Settings page. They belong only in the private backend `server/.env` file.
+
+## 13. Local data and privacy
+
+MailPilot stores application records in JSON files under `server/data/` and uploaded documents under `server/uploads/` on the computer running the backend. These folders may contain personal contact details and private documents.
+
+Back up these folders privately. Do not commit them, publish them, or share them with people who should not access the data.
+
+## 14. Before sending a real campaign
+
+- [ ] Confirm the recipient list and group membership.
+- [ ] Check the primary email addresses.
+- [ ] Review the subject, body, and personalization preview.
+- [ ] Confirm attachments are correct and safe to share.
+- [ ] Confirm the intended automatic or manual batch progression.
+- [ ] Verify SMTP configuration and authorized sender address.
+- [ ] Send a small test to an address you control.
+- [ ] Check Campaigns and Email history for results.
+
+For installation errors, SMTP troubleshooting, and environment variables, see [SETUP_AND_USER_GUIDE.md](SETUP_AND_USER_GUIDE.md).
