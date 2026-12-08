@@ -73,6 +73,13 @@ export async function initializeEmailQueue() {
 }
 export async function createQueueBatch(input) {
   const resolved = await resolveMessage(input);
+  return createQueueBatchFromResolved(resolved, input.delayMs, null);
+}
+export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null) {
+  if (sourceScheduleId) {
+    const existing = (await readJson(dataFiles.emailQueue)).find((item) => item.sourceScheduleId === sourceScheduleId);
+    if (existing) return summarize(existing);
+  }
   const batchId = randomUUID();
   const attachments = resolved.attachments;
   const items = resolved.selected.map((recipient) => ({
@@ -80,8 +87,8 @@ export async function createQueueBatch(input) {
     recipientId: recipient.id, recipientName: recipient.name, recipientEmail: recipient.email, status: "queued", createdAt: new Date().toISOString()
   }));
   const batch = {
-    id: batchId, subject: resolved.subject, body: resolved.body, attachments,
-    total: items.length, delayMs: Number.isFinite(Number(input.delayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(input.delayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
+    id: batchId, sourceScheduleId, subject: resolved.subject, body: resolved.body, attachments,
+    total: items.length, delayMs: Number.isFinite(Number(delayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
     status: "queued", testMode: env.emailTransport === "json",
     items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
