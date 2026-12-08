@@ -30,6 +30,7 @@ export default function ComposePage({ onMessage, onError }) {
   const [body, setBody] = useState("");
   const [templateId, setTemplateId] = useState("");
   const [draftId, setDraftId] = useState(null);
+  const [draftWarning, setDraftWarning] = useState("");
   const [templateName, setTemplateName] = useState("");
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,7 +64,7 @@ export default function ComposePage({ onMessage, onError }) {
     if (!term) return recipients;
     return recipients.filter((item) => [item.name, item.email, item.organization].some((value) => String(value || "").toLowerCase().includes(term)));
   }, [recipients, recipientSearch]);
-  const allVisibleSelected = filteredRecipients.length > 0 && filteredRecipients.every((item) => recipientIds.includes(item.id));
+  const allRecipientsSelected = recipients.length > 0 && recipients.every((item) => recipientIds.includes(item.id));
   const previewRecipient = recipients.find((item) => item.id === previewRecipientId) || selectedRecipients[0] || null;
 
   useEffect(() => {
@@ -84,7 +85,7 @@ export default function ComposePage({ onMessage, onError }) {
   }, [queueBatch?.id, queueBatch?.status]);
 
   function resetComposer() {
-    setDraftId(null); setTemplateId(""); setSubject(""); setBody("");
+    setDraftId(null); setDraftWarning(""); setTemplateId(""); setSubject(""); setBody("");
     setRecipientIds([]); setGroupIds([]); setAttachmentIds([]); setPreviewRecipientId("");
   }
   async function saveDraft() {
@@ -151,10 +152,30 @@ export default function ComposePage({ onMessage, onError }) {
     try {
       const data = await request(`/api/composer/drafts/${id}`);
       const draft = data.draft;
+      const savedRecipientIds = draft.recipientIds || [];
+      const savedGroupIds = draft.groupIds || [];
+      const savedAttachmentIds = draft.attachmentIds || [];
+      const availableRecipientIds = savedRecipientIds.filter((id) => recipients.some((item) => item.id === id));
+      const missingRecipientCount = savedRecipientIds.length - availableRecipientIds.length;
+      const existingSavedGroups = groups.filter((item) => savedGroupIds.includes(item.id));
+      const groupsWithAvailableMembers = existingSavedGroups.filter((group) => (group.recipientIds || []).every((id) => recipients.some((item) => item.id === id)));
+      const availableGroupIds = groupsWithAvailableMembers.map((group) => group.id);
+      const missingGroupCount = savedGroupIds.length - availableGroupIds.length;
+      const missingGroupMemberCount = existingSavedGroups
+        .filter((group) => !groupsWithAvailableMembers.some((item) => item.id === group.id))
+        .reduce((total, group) => total + (group.recipientIds || []).filter((id) => !recipients.some((item) => item.id === id)).length, 0);
+      const availableAttachmentIds = savedAttachmentIds.filter((id) => attachments.some((item) => item.id === id));
+      const missingAttachmentCount = savedAttachmentIds.length - availableAttachmentIds.length;
+      const warnings = [];
+      if (missingRecipientCount) warnings.push(`${missingRecipientCount} previously selected individual recipient(s) are no longer available`);
+      if (missingGroupCount) warnings.push(`${missingGroupCount} previously selected group(s) are no longer available`);
+      if (missingGroupMemberCount) warnings.push(`${missingGroupMemberCount} recipient(s) in the saved group selection are no longer available`);
+      if (missingAttachmentCount) warnings.push(`${missingAttachmentCount} previously selected attachment(s) are no longer available`);
+      setDraftWarning(warnings.length ? warnings.join(". ") + ". Please select replacement recipients or groups below if needed." : "");
       setDraftId(draft.id); setSubject(draft.subject); setBody(draft.body);
-      setRecipientIds(draft.recipientIds || []); setGroupIds(draft.groupIds || []); setAttachmentIds(draft.attachmentIds || []);
+      setRecipientIds(availableRecipientIds); setGroupIds(availableGroupIds); setAttachmentIds(availableAttachmentIds);
       setTemplateId(draft.templateId || "");
-      onMessage("Draft loaded.");
+      onMessage(warnings.length ? "Draft loaded with unavailable saved selections. Review the warning and choose replacements." : "Draft loaded.");
     } catch (error) { onError(error.message); }
   }
   async function removeDraft(id) {
@@ -207,6 +228,8 @@ export default function ComposePage({ onMessage, onError }) {
         <div className="queue-results">{queueBatch.items?.map((item) => <div className="queue-result-row" key={item.id}><span className={"queue-status " + item.status}>{item.status}</span><span>{item.recipientName || item.recipientEmail}</span><small>{item.error || item.recipientEmail}</small></div>)}</div>
       </section>}
 
+      {draftWarning && <div className="draft-recipient-warning" role="alert"><strong>Some saved selections are unavailable.</strong><span>{draftWarning}</span><button type="button" onClick={() => setDraftWarning("")} aria-label="Dismiss warning">×</button></div>}
+
       <div className="compose-layout">
         <section className="panel compose-editor">
           <div className="form-heading"><div><h3>Message details</h3><p>Choose recipients, then write your subject and message.</p></div>{draftId && <span className="count-pill">Draft saved</span>}</div>
@@ -218,7 +241,7 @@ export default function ComposePage({ onMessage, onError }) {
           </div>
           <div className="compose-field"><div className="recipient-picker-heading"><label>Individual recipients</label><span>{recipientIds.length} selected directly</span></div>
             <input className="recipient-search-input" type="search" value={recipientSearch} onChange={(event) => setRecipientSearch(event.target.value)} placeholder="Search recipients by name, email, or organization..." aria-label="Search recipients" />
-            <div className="recipient-picker-actions"><button type="button" className="text-button" onClick={() => setRecipientIds((current) => allVisibleSelected ? current.filter((id) => !filteredRecipients.some((item) => item.id === id)) : [...new Set([...current, ...filteredRecipients.map((item) => item.id)])])}>{allVisibleSelected ? "Clear visible" : "Select all visible"}</button><span>{filteredRecipients.length} shown</span></div>
+            <div className="recipient-picker-actions"><div className="recipient-selection-buttons"><button type="button" className="select-all-button" onClick={() => setRecipientIds(recipients.map((item) => item.id))} disabled={!recipients.length || allRecipientsSelected}>Select all contacts</button><button type="button" className="clear-selection-button" onClick={() => setRecipientIds([])} disabled={!recipientIds.length}>Clear selection</button></div><span>{filteredRecipients.length} shown · {recipientIds.length} selected</span></div>
             <div className="compose-choice-list recipient-choice-list">
               {filteredRecipients.map((recipient) => <label key={recipient.id}><input type="checkbox" checked={recipientIds.includes(recipient.id)} onChange={(event) => setRecipientIds((current) => event.target.checked ? [...current, recipient.id] : current.filter((id) => id !== recipient.id))}/><span>{recipient.name}<small>{recipient.email}</small></span></label>)}
               {!recipients.length && <small className="muted-note">No recipients yet. Add or import contacts from the Recipients page first.</small>}

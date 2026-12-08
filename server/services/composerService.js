@@ -68,14 +68,17 @@ export async function saveDraft(input, id = null) {
   const recipients = await readJson(dataFiles.recipients);
   const groups = await readJson(dataFiles.groups);
   const attachments = await readJson(dataFiles.attachments);
-  if (recipientIds.some((value) => !recipients.some((item) => item.id === value))) fail("A selected recipient does not exist.", 404);
-  if (groupIds.some((value) => !groups.some((item) => item.id === value))) fail("A selected group does not exist.", 404);
-  if (attachmentIds.some((value) => !attachments.some((item) => item.id === value))) fail("A selected attachment does not exist.", 404);
+  // Drafts should remain saveable even if a selected contact, group, or
+  // attachment was deleted after it was selected. Keep only references that
+  // still exist; the message content itself must never be blocked by stale IDs.
+  const validRecipientIds = recipientIds.filter((value) => recipients.some((item) => item.id === value));
+  const validGroupIds = groupIds.filter((value) => groups.some((item) => item.id === value));
+  const validAttachmentIds = attachmentIds.filter((value) => attachments.some((item) => item.id === value));
   let saved;
   await updateJson(dataFiles.drafts, (items) => {
     const now = new Date().toISOString();
     const values = {
-      subject, body, recipientIds, groupIds, attachmentIds,
+      subject, body, recipientIds: validRecipientIds, groupIds: validGroupIds, attachmentIds: validAttachmentIds,
       templateId: text(input.templateId) || null,
       updatedAt: now
     };
