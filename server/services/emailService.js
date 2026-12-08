@@ -102,7 +102,6 @@ export async function sendIndividualEmails(input) {
 
 export async function sendQueuedMessage(batchId, recipient, subject, body, attachments) {
   const testMode = env.emailTransport === "json";
-  const transport = createTransport();
   const mail = {
     from: { name: env.smtpFromName, address: testMode ? (env.smtpFromEmail || "test@mailpilot.local") : env.smtpFromEmail },
     to: recipient.email,
@@ -112,6 +111,7 @@ export async function sendQueuedMessage(batchId, recipient, subject, body, attac
   };
   const createdAt = new Date().toISOString();
   try {
+    const transport = createTransport();
     const info = await transport.sendMail(mail);
     return {
       id: randomUUID(), batchId, recipientId: recipient.id, recipientEmail: recipient.email,
