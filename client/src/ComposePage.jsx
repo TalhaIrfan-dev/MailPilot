@@ -50,7 +50,31 @@ export default function ComposePage({ onMessage, onError }) {
   }
   useEffect(() => {
     refreshLists().catch((error) => onError(error.message));
+    request("/api/email/queue")
+      .then((data) => {
+        const latestBatch = (data.batches || [])[0];
+        if (latestBatch) setQueueBatch(latestBatch);
+      })
+      .catch((error) => onError(error.message));
   }, []);
+
+  useEffect(() => {
+    if (!queueBatch?.id || !["queued", "sending", "paused"].includes(queueBatch.status)) return undefined;
+    let active = true;
+    const refreshQueueStatus = async () => {
+      try {
+        const data = await request(`/api/email/queue/${queueBatch.id}`);
+        if (active) setQueueBatch(data.batch);
+      } catch (error) {
+        if (active) onError(error.message);
+      }
+    };
+    const timer = window.setInterval(refreshQueueStatus, 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [queueBatch?.id, queueBatch?.status]);
 
   const selectedRecipients = useMemo(() => {
     const ids = new Set(recipientIds);
