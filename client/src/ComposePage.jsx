@@ -24,6 +24,7 @@ export default function ComposePage({ onMessage, onError }) {
   const [uploading, setUploading] = useState(false);
   const [uploadCategory, setUploadCategory] = useState("other");
   const [recipientIds, setRecipientIds] = useState([]);
+  const [recipientSearch, setRecipientSearch] = useState("");
   const [groupIds, setGroupIds] = useState([]);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -57,6 +58,12 @@ export default function ComposePage({ onMessage, onError }) {
     });
     return recipients.filter((recipient) => ids.has(recipient.id));
   }, [recipients, groups, recipientIds, groupIds]);
+  const filteredRecipients = useMemo(() => {
+    const term = recipientSearch.trim().toLowerCase();
+    if (!term) return recipients;
+    return recipients.filter((item) => [item.name, item.email, item.organization].some((value) => String(value || "").toLowerCase().includes(term)));
+  }, [recipients, recipientSearch]);
+  const allVisibleSelected = filteredRecipients.length > 0 && filteredRecipients.every((item) => recipientIds.includes(item.id));
   const previewRecipient = recipients.find((item) => item.id === previewRecipientId) || selectedRecipients[0] || null;
 
   useEffect(() => {
@@ -209,10 +216,13 @@ export default function ComposePage({ onMessage, onError }) {
               {!groups.length && <small className="muted-note">No groups created yet.</small>}
             </div>
           </div>
-          <div className="compose-field"><label>Individual recipients</label>
+          <div className="compose-field"><div className="recipient-picker-heading"><label>Individual recipients</label><span>{recipientIds.length} selected directly</span></div>
+            <input className="recipient-search-input" type="search" value={recipientSearch} onChange={(event) => setRecipientSearch(event.target.value)} placeholder="Search recipients by name, email, or organization..." aria-label="Search recipients" />
+            <div className="recipient-picker-actions"><button type="button" className="text-button" onClick={() => setRecipientIds((current) => allVisibleSelected ? current.filter((id) => !filteredRecipients.some((item) => item.id === id)) : [...new Set([...current, ...filteredRecipients.map((item) => item.id)])])}>{allVisibleSelected ? "Clear visible" : "Select all visible"}</button><span>{filteredRecipients.length} shown</span></div>
             <div className="compose-choice-list recipient-choice-list">
-              {recipients.map((recipient) => <label key={recipient.id}><input type="checkbox" checked={recipientIds.includes(recipient.id)} onChange={(event) => setRecipientIds((current) => event.target.checked ? [...current, recipient.id] : current.filter((id) => id !== recipient.id))}/><span>{recipient.name}<small>{recipient.email}</small></span></label>)}
-              {!recipients.length && <small className="muted-note">Add recipients from the Recipients section first.</small>}
+              {filteredRecipients.map((recipient) => <label key={recipient.id}><input type="checkbox" checked={recipientIds.includes(recipient.id)} onChange={(event) => setRecipientIds((current) => event.target.checked ? [...current, recipient.id] : current.filter((id) => id !== recipient.id))}/><span>{recipient.name}<small>{recipient.email}</small></span></label>)}
+              {!recipients.length && <small className="muted-note">No recipients yet. Add or import contacts from the Recipients page first.</small>}
+              {!!recipients.length && !filteredRecipients.length && <small className="muted-note">No recipients match your search.</small>}
             </div>
           </div>
           <div className="compose-field"><label htmlFor="compose-template">Use a saved template</label>
@@ -220,9 +230,10 @@ export default function ComposePage({ onMessage, onError }) {
           </div>
           <div className="compose-field"><label htmlFor="compose-subject">Subject</label><input id="compose-subject" value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Enter email subject"/></div>
           <div className="compose-field"><label htmlFor="compose-body">Message</label><textarea id="compose-body" rows="11" value={body} onChange={(event) => setBody(event.target.value)} placeholder={"Dear {{name}},\n\nWrite your message here..."} /></div>
-          <div className="schedule-composer-row"><label htmlFor="schedule-date">Schedule date and time</label><input id="schedule-date" type="datetime-local" value={scheduledAt} min={new Date(Date.now() + 60000).toISOString().slice(0,16)} onChange={(event) => setScheduledAt(event.target.value)} /><button type="button" className="secondary-button" onClick={scheduleEmail} disabled={scheduleBusy || !scheduledAt || !selectedRecipients.length || !subject.trim() || !body.trim()}>{scheduleBusy ? "Scheduling..." : "Schedule email"}</button></div>
+          <details className="compose-advanced-section"><summary>Schedule this email <span>Optional</span></summary><div className="schedule-composer-row"><label htmlFor="schedule-date">Schedule date and time</label><input id="schedule-date" type="datetime-local" value={scheduledAt} min={new Date(Date.now() + 60000).toISOString().slice(0,16)} onChange={(event) => setScheduledAt(event.target.value)} /><button type="button" className="secondary-button" onClick={scheduleEmail} disabled={scheduleBusy || !scheduledAt || !selectedRecipients.length || !subject.trim() || !body.trim()}>{scheduleBusy ? "Scheduling..." : "Schedule email"}</button></div>
+          </div></details>
           <div className="compose-token-note"><strong>Personalization fields</strong><span>{"{{name}}"} · {"{{email}}"} · {"{{organization}}"}</span><small>These placeholders are kept in the draft and replaced for each recipient during a later sending phase.</small></div>
-          <section className="attachment-manager">
+          <details className="compose-advanced-section"><summary>Add attachments <span>{attachmentIds.length} selected</span></summary><section className="attachment-manager">
             <div className="attachment-heading"><div><strong>Attachments</strong><small>Upload documents and select files to include with this draft.</small></div><span className="count-pill">{attachmentIds.length} selected</span></div>
             <div className="attachment-upload-row">
               <select aria-label="Attachment category" value={uploadCategory} onChange={(event) => setUploadCategory(event.target.value)}><option value="other">Other</option><option value="cv">CV / Resume</option><option value="transcripts">Transcript</option><option value="certificates">Certificate</option><option value="motivation-letters">Motivation letter</option></select>
@@ -241,7 +252,7 @@ export default function ComposePage({ onMessage, onError }) {
               <a className="attachment-download" href={API + "/api/attachments/" + file.id + "/download"} target="_blank" rel="noreferrer">Download</a>
               <button type="button" className="delete-action" onClick={async () => { if (!window.confirm("Delete this uploaded file?")) return; try { await request("/api/attachments/" + file.id, { method: "DELETE" }); setAttachments((current) => current.filter((item) => item.id !== file.id)); setAttachmentIds((current) => current.filter((id) => id !== file.id)); await refreshLists(); onMessage("Attachment deleted."); } catch (error) { onError(error.message); } }}>Delete</button>
             </div>)}{!attachments.length && <div className="empty-state">No uploaded attachments yet.</div>}</div>
-          </section>
+          </section></details>
           <div className="compose-bottom"><span>{selectedRecipients.length} unique recipients selected</span><div><button className="secondary-button" onClick={() => setShowTemplateForm((value) => !value)}>Save as template</button><button className="primary-button" onClick={saveDraft} disabled={busy || (!subject.trim() && !body.trim())}>Save draft</button></div></div>
           {showTemplateForm && <form className="template-save-form" onSubmit={saveTemplate}><label>Template name<input required value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="e.g. University outreach"/></label><button className="primary-button" disabled={busy}>Save template</button></form>}
         </section>
