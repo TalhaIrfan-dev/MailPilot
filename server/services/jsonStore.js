@@ -13,6 +13,7 @@ const defaultData = {
   [dataFiles.emailHistory]: [],
   [dataFiles.emailBatches]: [],
   [dataFiles.emailQueue]: [],
+  [dataFiles.scheduledEmails]: [],
   [dataFiles.attachments]: [],
   [dataFiles.settings]: {
     senderName: "MailPilot",
