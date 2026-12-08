@@ -9,6 +9,7 @@ MailPilot is a local-first email management application for importing recipients
 - **Phase 1:** React/Vite frontend, Express API, local JSON storage, upload directories, and development setup.
 - **Phase 2:** Recipient create, read, update, delete, search, and Excel/CSV import with preview, column mapping, validation, and duplicate detection.
 - **Phase 3:** Create, edit, and delete recipient groups; view group members; add and remove recipients without duplicating or deleting recipient records.
+- **Phase 4:** Compose personalized email content, reuse templates, preview merge fields, and save/manage drafts locally. SMTP sending is not part of this phase.
 
 ## Technology stack
 
@@ -117,6 +118,33 @@ Open the Groups section to create named groups, add or remove existing recipient
 
 Groups and their recipient ID memberships are saved in `server/data/groups.json`.
 
+## Email composer, templates, and drafts
+
+Open Compose to prepare an email without sending it. Select individual recipients and/or groups; duplicate recipients are counted once in the selection. Use a saved template, edit the subject and body, and preview the message with recipient-specific values.
+
+Supported personalization placeholders:
+- `{{name}}` — recipient name
+- `{{email}}` — recipient email address
+- `{{organization}}` — recipient organization
+
+Save the current message as a reusable template or save it as a draft and reopen it later. Templates and drafts are stored in `server/data/templates.json` and `server/data/drafts.json`.
+
+Composer API endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/composer/templates` | List templates |
+| POST | `/api/composer/templates` | Create a template |
+| PUT | `/api/composer/templates/:id` | Update a template |
+| DELETE | `/api/composer/templates/:id` | Delete a template |
+| GET | `/api/composer/drafts` | List drafts |
+| GET | `/api/composer/drafts/:id` | Get one draft |
+| POST | `/api/composer/drafts` | Save a new draft |
+| PUT | `/api/composer/drafts/:id` | Update a draft |
+| DELETE | `/api/composer/drafts/:id` | Delete a draft |
+
+**Sending is intentionally disabled in this phase.** SMTP configuration and individual email delivery will be implemented separately, with mock transport used for automated tests.
+
 ## Local storage
 
 The backend initializes these files inside `server/data/` on first startup:
@@ -149,6 +177,7 @@ MailPilot/
 ├── client/
 │   ├── src/
 │   │   ├── App.jsx
+│   │   ├── ComposePage.jsx
 │   │   ├── GroupsPage.jsx
 │   │   ├── main.jsx
 │   │   └── styles.css
@@ -160,9 +189,11 @@ MailPilot/
 │   ├── data/                 # Generated local JSON files; ignored by Git
 │   ├── middleware/
 │   ├── routes/
+│   │   ├── composerRoutes.js
 │   │   ├── groupRoutes.js
 │   │   └── recipientRoutes.js
 │   ├── services/
+│   │   ├── composerService.js
 │   │   ├── groupService.js
 │   │   ├── jsonStore.js
 │   │   └── recipientService.js
@@ -180,7 +211,7 @@ MailPilot/
 1. Foundation and JSON storage
 2. Excel importing and recipient management
 3. Recipient groups (implemented)
-4. Email composer, templates, and drafts
+4. Email composer, templates, and drafts (implemented)
 5. Attachment management
 6. SMTP configuration and individual email sending
 7. Sending queue and progress
