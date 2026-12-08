@@ -6,11 +6,16 @@ export function notFoundHandler(_request, response) {
 }
 
 export function errorHandler(error, _request, response, _next) {
-  const statusCode = Number(error.statusCode) || 500;
-  if (process.env.NODE_ENV !== "production") console.error(error);
+  const statusCode = Number(error.statusCode) ||
+    (error.name === "MulterError" ? 400 : 500);
 
-  response.status(statusCode).json({
-    success: false,
-    message: statusCode >= 500 ? "An unexpected server error occurred." : error.message
-  });
+  if (process.env.NODE_ENV !== "production") {
+    console.error(error);
+  }
+
+  const message = statusCode >= 500
+    ? "An unexpected server error occurred."
+    : error.message;
+
+  response.status(statusCode).json({ success: false, message });
 }
