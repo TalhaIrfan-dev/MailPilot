@@ -18,5 +18,6 @@ export const env = {
   smtpPass: process.env.SMTP_PASS || "",
   smtpFromName: process.env.SMTP_FROM_NAME || "MailPilot",
   smtpFromEmail: process.env.SMTP_FROM_EMAIL || "",
-  emailSendDelayMs: Math.max(0, Number(process.env.EMAIL_SEND_DELAY_MS) || 1000)
+  emailSendDelayMs: Math.max(0, Number(process.env.EMAIL_SEND_DELAY_MS) || 1000),
+  emailSchedulerIntervalMs: Math.max(1000, Number(process.env.EMAIL_SCHEDULER_INTERVAL_MS) || 5000)
 };
