@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import GroupsPage from "./GroupsPage.jsx";
+import ComposePage from "./ComposePage.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const emptyForm = { name: "", email: "", organization: "", notes: "" };
@@ -178,7 +179,7 @@ export default function App() {
           <button className={`nav-link ${page === "dashboard" ? "active" : ""}`} onClick={() => setPage("dashboard")}><span>▦</span> Dashboard</button>
           <button className={`nav-link ${page === "recipients" ? "active" : ""}`} onClick={() => setPage("recipients")}><span>♙</span> Recipients</button>
           <button className={`nav-link ${page === "groups" ? "active" : ""}`} onClick={() => setPage("groups")}><span>◫</span> Groups</button>
-          <span className="nav-link disabled"><span>✉</span> Compose <small>SOON</small></span>
+          <button className={`nav-link ${page === "compose" ? "active" : ""}`} onClick={() => setPage("compose")}><span>✉</span> Compose</button>
           <span className="nav-link disabled"><span>⌁</span> Attachments <small>SOON</small></span>
           <span className="nav-link disabled"><span>◷</span> Email history <small>SOON</small></span>
         </nav>
@@ -190,7 +191,7 @@ export default function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : "Groups"}</h1></div>
+          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : page === "groups" ? "Groups" : "Compose"}</h1></div>
           <div className="local-badge"><span /> Local workspace</div>
         </header>
 
@@ -259,7 +260,7 @@ export default function App() {
             </section>
           </>
         ) : (
-          <GroupsPage onMessage={setMessage} onError={setError} />
+          {page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : <ComposePage onMessage={setMessage} onError={setError} />}
         )}
         <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
       </main>
