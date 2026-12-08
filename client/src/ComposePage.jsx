@@ -30,6 +30,7 @@ export default function ComposePage({ onMessage, onError }) {
   const [body, setBody] = useState("");
   const [templateId, setTemplateId] = useState("");
   const [draftId, setDraftId] = useState(null);
+  const [draftWarning, setDraftWarning] = useState("");
   const [templateName, setTemplateName] = useState("");
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,7 +85,7 @@ export default function ComposePage({ onMessage, onError }) {
   }, [queueBatch?.id, queueBatch?.status]);
 
   function resetComposer() {
-    setDraftId(null); setTemplateId(""); setSubject(""); setBody("");
+    setDraftId(null); setDraftWarning(""); setTemplateId(""); setSubject(""); setBody("");
     setRecipientIds([]); setGroupIds([]); setAttachmentIds([]); setPreviewRecipientId("");
   }
   async function saveDraft() {
@@ -151,10 +152,27 @@ export default function ComposePage({ onMessage, onError }) {
     try {
       const data = await request(`/api/composer/drafts/${id}`);
       const draft = data.draft;
+      const savedRecipientIds = draft.recipientIds || [];
+      const savedGroupIds = draft.groupIds || [];
+      const savedAttachmentIds = draft.attachmentIds || [];
+      const availableRecipientIds = savedRecipientIds.filter((id) => recipients.some((item) => item.id === id));
+      const missingRecipientCount = savedRecipientIds.length - availableRecipientIds.length;
+      const availableGroupIds = savedGroupIds.filter((id) => groups.some((item) => item.id === id));
+      const missingGroupCount = savedGroupIds.length - availableGroupIds.length;
+      const selectedGroupMembers = groups.filter((group) => availableGroupIds.includes(group.id)).flatMap((group) => group.recipientIds || []);
+      const missingGroupMemberCount = [...new Set(selectedGroupMembers)].filter((id) => !recipients.some((item) => item.id === id)).length;
+      const availableAttachmentIds = savedAttachmentIds.filter((id) => attachments.some((item) => item.id === id));
+      const missingAttachmentCount = savedAttachmentIds.length - availableAttachmentIds.length;
+      const warnings = [];
+      if (missingRecipientCount) warnings.push(`${missingRecipientCount} previously selected individual recipient(s) are no longer available`);
+      if (missingGroupCount) warnings.push(`${missingGroupCount} previously selected group(s) are no longer available`);
+      if (missingGroupMemberCount) warnings.push(`${missingGroupMemberCount} recipient(s) in the saved group selection are no longer available`);
+      if (missingAttachmentCount) warnings.push(`${missingAttachmentCount} previously selected attachment(s) are no longer available`);
+      setDraftWarning(warnings.length ? warnings.join(". ") + ". Please select replacement recipients or groups below if needed." : "");
       setDraftId(draft.id); setSubject(draft.subject); setBody(draft.body);
-      setRecipientIds(draft.recipientIds || []); setGroupIds(draft.groupIds || []); setAttachmentIds(draft.attachmentIds || []);
+      setRecipientIds(availableRecipientIds); setGroupIds(availableGroupIds); setAttachmentIds(availableAttachmentIds);
       setTemplateId(draft.templateId || "");
-      onMessage("Draft loaded.");
+      onMessage(warnings.length ? "Draft loaded with unavailable saved selections. Review the warning and choose replacements." : "Draft loaded.");
     } catch (error) { onError(error.message); }
   }
   async function removeDraft(id) {
@@ -206,6 +224,8 @@ export default function ComposePage({ onMessage, onError }) {
         <div className="queue-counts"><span>Queued: {queueBatch.queued || 0}</span><span>Sending: {queueBatch.sending || 0}</span><span>Sent: {queueBatch.sent || 0}</span><span>Failed: {queueBatch.failed || 0}</span></div>
         <div className="queue-results">{queueBatch.items?.map((item) => <div className="queue-result-row" key={item.id}><span className={"queue-status " + item.status}>{item.status}</span><span>{item.recipientName || item.recipientEmail}</span><small>{item.error || item.recipientEmail}</small></div>)}</div>
       </section>}
+
+      {draftWarning && <div className="draft-recipient-warning" role="alert"><strong>Some saved selections are unavailable.</strong><span>{draftWarning}</span><button type="button" onClick={() => setDraftWarning("")} aria-label="Dismiss warning">×</button></div>}
 
       <div className="compose-layout">
         <section className="panel compose-editor">
