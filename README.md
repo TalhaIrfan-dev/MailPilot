@@ -34,7 +34,11 @@
 
 ## 📚 Documentation
 
-New to MailPilot? Follow the complete **[Setup & User Guide](docs/SETUP_AND_USER_GUIDE.md)** for step-by-step installation, Windows commands, SMTP/Gmail configuration, sender identity settings, and instructions for using every workspace feature.
+The main README provides a quick overview of MailPilot. **For complete, step-by-step installation and usage instructions, see the documentation in the `docs/` folder.**
+
+➡️ **[Open the Detailed Setup & User Guide](docs/SETUP_AND_USER_GUIDE.md)**
+
+It covers prerequisites, installation, running the frontend and backend, environment configuration, SMTP setup, and how to use MailPilot's features.
 
 ---
 
