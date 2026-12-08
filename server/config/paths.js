@@ -14,6 +14,7 @@ export const dataFiles = {
   emailHistory: "email-history.json",
   emailBatches: "email-batches.json",
   emailQueue: "email-queue.json",
+  scheduledEmails: "scheduled-emails.json",
   attachments: "attachments.json",
   settings: "settings.json"
 };
