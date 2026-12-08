@@ -5,7 +5,7 @@ const defaults = {
   senderName: "MailPilot",
   signature: "",
   sendingDelayMs: 1000,
-  maximumBatchSize: 50,
+  maximumBatchSize: 100,
   maximumAttachmentSizeMb: 10,
   theme: "system"
 };
