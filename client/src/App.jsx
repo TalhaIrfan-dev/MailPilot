@@ -245,7 +245,9 @@ export default function App() {
               <p>Use the first row for column headers. Each following row should contain one contact. At minimum, include a <strong>Name</strong> (for example, University Name) and a valid <strong>Email</strong> (for example, Primary Email). Optional columns include Backup Email, Organization, Category, and Notes.</p>
               <ul><li>Keep one contact per row and avoid merged cells.</li><li>Remove blank rows and check email addresses for typing errors.</li><li>Extra columns are okay. You will choose which columns to import in the next step.</li><li>Duplicate email addresses and invalid rows will be skipped.</li></ul>
               <small>Supported files: .xlsx, .xls, and .csv. The first worksheet is used for Excel workbooks.</small>
-            </section>\n\n            {showForm && <form className="recipient-form panel" onSubmit={saveRecipient}>
+            </section>
+
+            {showForm && <form className="recipient-form panel" onSubmit={saveRecipient}>
               <div className="form-heading"><h3>{editingId ? "Edit recipient" : "Add recipient"}</h3><button type="button" className="icon-button" onClick={() => setShowForm(false)}>×</button></div>
               <div className="form-grid">
                 <label>Full name *<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Ayesha Khan" /></label>
