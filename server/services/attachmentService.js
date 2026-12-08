@@ -41,6 +41,7 @@ export async function getAttachment(id) {
 export async function removeAttachment(id) {
   const attachment = await getAttachment(id);
   await updateJson(dataFiles.attachments, (items) => items.filter((item) => item.id !== id));
+  await updateJson(dataFiles.drafts, (items) => items.map((draft) => ({ ...draft, attachmentIds: (draft.attachmentIds || []).filter((attachmentId) => attachmentId !== id) })));
   const filePath = path.join(uploadsDirectory, "attachments", attachment.storedName);
   await fs.rm(filePath, { force: true });
   return attachment;
