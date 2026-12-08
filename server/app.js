@@ -8,6 +8,7 @@ import recipientRoutes from "./routes/recipientRoutes.js";
 import groupRoutes from "./routes/groupRoutes.js";
 import composerRoutes from "./routes/composerRoutes.js";
 import attachmentRoutes from "./routes/attachmentRoutes.js";
+import emailRoutes from "./routes/emailRoutes.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -28,6 +29,7 @@ app.use("/api/recipients", recipientRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/composer", composerRoutes);
 app.use("/api/attachments", attachmentRoutes);
+app.use("/api/email", emailRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
