@@ -240,7 +240,12 @@ export default function App() {
               </div>
             </section>
 
-            <section className="import-guidance panel">\n              <div className="import-guidance-heading"><strong>Before importing your Excel/CSV file</strong><a href="/templates/mailpilot-contact-template.csv" download>Download sample template ↓</a></div>\n              <p>Use the first row for column headers. Each following row should contain one contact. At minimum, include a <strong>Name</strong> (for example, University Name) and a valid <strong>Email</strong> (for example, Primary Email). Optional columns include Backup Email, Organization, Category, and Notes.</p>\n              <ul><li>Keep one contact per row and avoid merged cells.</li><li>Remove blank rows and check email addresses for typing errors.</li><li>Extra columns are okay. You will choose which columns to import in the next step.</li><li>Duplicate email addresses and invalid rows will be skipped.</li></ul>\n              <small>Supported files: .xlsx, .xls, and .csv. The first worksheet is used for Excel workbooks.</small>\n            </section>\n\n            {showForm && <form className="recipient-form panel" onSubmit={saveRecipient}>
+            <section className="import-guidance panel">
+              <div className="import-guidance-heading"><strong>Before importing your Excel/CSV file</strong><a href="/templates/mailpilot-contact-template.csv" download>Download sample template ↓</a></div>
+              <p>Use the first row for column headers. Each following row should contain one contact. At minimum, include a <strong>Name</strong> (for example, University Name) and a valid <strong>Email</strong> (for example, Primary Email). Optional columns include Backup Email, Organization, Category, and Notes.</p>
+              <ul><li>Keep one contact per row and avoid merged cells.</li><li>Remove blank rows and check email addresses for typing errors.</li><li>Extra columns are okay. You will choose which columns to import in the next step.</li><li>Duplicate email addresses and invalid rows will be skipped.</li></ul>
+              <small>Supported files: .xlsx, .xls, and .csv. The first worksheet is used for Excel workbooks.</small>
+            </section>\n\n            {showForm && <form className="recipient-form panel" onSubmit={saveRecipient}>
               <div className="form-heading"><h3>{editingId ? "Edit recipient" : "Add recipient"}</h3><button type="button" className="icon-button" onClick={() => setShowForm(false)}>×</button></div>
               <div className="form-grid">
                 <label>Full name *<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Ayesha Khan" /></label>
