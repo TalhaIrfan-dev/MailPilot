@@ -260,3 +260,10 @@ td strong { font-size: 11px; }
 .batch-row strong { color:var(--text); }
 @media(max-width:900px){.history-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.history-stats{grid-template-columns:1fr 1fr}.batch-row{grid-template-columns:1fr 1fr}.history-panel,.batch-history{padding:14px}}
+
+
+/* Phase 9: scheduled email controls */
+.schedule-composer-row{display:grid;grid-template-columns:1fr minmax(190px,.8fr) auto;align-items:end;gap:10px;padding:14px;margin:14px 0;border:1px solid var(--line);border-radius:9px;background:var(--page)}
+.schedule-composer-row label{grid-column:1/-1;color:var(--muted);font-size:11px;font-weight:700}
+.schedule-composer-row input{min-width:0;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:11px 'DM Sans',sans-serif}
+@media(max-width:620px){.schedule-composer-row{grid-template-columns:1fr}.schedule-composer-row label{grid-column:auto}}
