@@ -172,3 +172,41 @@ td strong { font-size: 11px; }
 .delete-action { border: 0; padding: 0; background: none; color: #d35d67; font-size: 10px; font-weight: 700; cursor: pointer; }
 @media (max-width: 900px) { .groups-layout { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .member-picker { grid-template-columns: 1fr; } .group-list-item { align-items: flex-start; flex-direction: column; } }
+
+/* Phase 4: email composer, templates, and drafts */
+.compose-layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(270px,.9fr); gap:16px; align-items:start; }
+.compose-editor { min-width:0; }
+.compose-field { display:grid; gap:7px; margin:16px 0; }
+.compose-field > label,.template-save-form label,.preview-select { color:var(--muted); font-size:11px; font-weight:700; }
+.compose-field > input,.compose-field > select,.compose-field > textarea,.template-save-form input,.preview-select select { width:100%; border:1px solid var(--line); border-radius:7px; padding:10px 11px; outline:none; background:var(--page); color:var(--text); font:12px 'DM Sans',sans-serif; }
+.compose-field textarea { resize:vertical; line-height:1.7; }
+.compose-choice-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; max-height:150px; overflow:auto; padding:2px; }
+.recipient-choice-list { max-height:190px; }
+.compose-choice-list label { display:flex; align-items:center; gap:8px; min-width:0; padding:8px; border:1px solid var(--line); border-radius:7px; cursor:pointer; }
+.compose-choice-list input { accent-color:#6558d3; }
+.compose-choice-list label span { min-width:0; overflow-wrap:anywhere; color:var(--text); font-size:10px; font-weight:600; }
+.compose-choice-list label small { display:block; margin-top:3px; color:var(--muted); font-size:9px; font-weight:400; }
+.compose-token-note { display:grid; gap:5px; padding:12px; border-radius:8px; background:var(--page); color:var(--muted); font-size:10px; }
+.compose-token-note strong { color:var(--text); font-size:11px; }
+.compose-token-note span { color:#6558d3; font-weight:700; }
+.compose-token-note small { line-height:1.5; }
+.compose-bottom { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; }
+.compose-bottom > span { color:var(--muted); font-size:10px; }
+.compose-bottom > div { display:flex; gap:8px; }
+.compose-side { min-width:0; }
+.preview-panel { margin-top:16px; }
+.preview-select { display:grid; gap:7px; margin-bottom:12px; }
+.email-preview { padding:13px; border:1px solid var(--line); border-radius:8px; background:var(--page); }
+.email-preview > div { display:grid; gap:4px; padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--line); }
+.email-preview small { color:var(--muted); font-size:8px; font-weight:700; letter-spacing:.7px; }
+.email-preview span,.email-preview strong { color:var(--text); font-size:10px; overflow-wrap:anywhere; }
+.email-preview p { color:var(--text); font-size:11px; line-height:1.7; white-space:pre-wrap; overflow-wrap:anywhere; }
+.saved-items-panel { margin-top:14px; }
+.saved-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+.saved-item > button:first-child { display:grid; gap:4px; min-width:0; padding:0; border:0; background:none; color:var(--text); text-align:left; cursor:pointer; }
+.saved-item strong { font-size:10px; overflow-wrap:anywhere; }
+.saved-item small { color:var(--muted); font-size:9px; overflow-wrap:anywhere; }
+.template-save-form { display:flex; align-items:flex-end; gap:10px; padding-top:14px; margin-top:14px; border-top:1px solid var(--line); }
+.template-save-form label { display:grid; flex:1; gap:7px; }
+@media(max-width:950px){.compose-layout{grid-template-columns:1fr}.compose-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.preview-panel{grid-row:span 2}}
+@media(max-width:620px){.compose-choice-list{grid-template-columns:1fr}.compose-side{display:block}.compose-bottom,.template-save-form{align-items:stretch;flex-direction:column}.compose-bottom>div{flex-wrap:wrap}.compose-bottom>div>*{flex:1}}
