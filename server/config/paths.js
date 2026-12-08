@@ -13,6 +13,7 @@ export const dataFiles = {
   drafts: "drafts.json",
   emailHistory: "email-history.json",
   emailBatches: "email-batches.json",
+  emailQueue: "email-queue.json",
   attachments: "attachments.json",
   settings: "settings.json"
 };
