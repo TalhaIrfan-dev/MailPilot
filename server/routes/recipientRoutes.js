@@ -107,7 +107,9 @@ router.post("/import", async (request, response, next) => {
     const mappedRows = rows.map((row) => ({
       name: row[mapping.name],
       email: row[mapping.email],
+      backupEmail: mapping.backupEmail ? row[mapping.backupEmail] : "",
       organization: mapping.organization ? row[mapping.organization] : "",
+      category: mapping.category ? row[mapping.category] : "",
       notes: mapping.notes ? row[mapping.notes] : ""
     }));
 

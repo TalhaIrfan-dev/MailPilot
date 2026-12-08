@@ -302,3 +302,33 @@ td strong { font-size: 11px; }
 .draft-recipient-warning { position:relative; display:flex; flex-direction:column; gap:5px; margin:0 0 18px; padding:14px 44px 14px 16px; border:1px solid #f0c979; border-radius:10px; background:#fff8e8; color:#76510d; font-size:13px; line-height:1.5; }
 .draft-recipient-warning strong { font-size:13px; }
 .draft-recipient-warning button { position:absolute; top:9px; right:12px; border:0; background:transparent; color:inherit; font-size:21px; cursor:pointer; }
+
+
+/* Excel import instructions and template link */
+.import-guidance { margin-top: 12px; padding: 16px 19px; background: var(--surface); }
+.import-guidance-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; color:var(--text); font:700 12px Manrope,sans-serif; }
+.import-guidance-heading a { color:#6558d3; font:700 11px 'DM Sans',sans-serif; }
+.import-guidance p,.import-guidance li,.import-guidance small { color:var(--muted); font-size:11px; line-height:1.65; }
+.import-guidance p { margin:10px 0 7px; }
+.import-guidance ul { margin:6px 0 9px; padding-left:19px; }
+.import-guidance small { display:block; }
+
+
+/* Automatic campaign batch breakdown */
+.campaign-batch-list { margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--page); }
+.campaign-batch-heading,.campaign-batch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.campaign-batch-heading { margin-bottom: 8px; font-size: 10px; }
+.campaign-batch-heading small,.campaign-batch-row small { color: var(--muted); font-size: 9px; }
+.campaign-batch-row { padding: 9px 0; border-top: 1px solid var(--line); font-size: 10px; }
+.campaign-batch-row > span:first-child { display: grid; gap: 3px; }
+@media(max-width:520px){.campaign-batch-row{align-items:flex-start;flex-wrap:wrap}}
+
+/* Campaign monitoring page */
+.campaigns-page{display:grid;gap:15px}.campaigns-page>.section-heading{margin:0;align-items:center}.campaigns-page>.section-heading p{color:var(--muted);font-size:11px;margin-top:5px}
+.campaigns-empty{min-height:250px;display:grid;align-content:center;justify-items:center;text-align:center}.campaigns-empty h3{margin:8px 0 4px;font:700 15px Manrope,sans-serif}.campaigns-empty p{max-width:390px;color:var(--muted);font-size:11px;line-height:1.6}.empty-icon{font-size:30px;color:#6558d3}
+.campaign-card{padding:19px}.campaign-card-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:15px}.campaign-card-heading h3{font:700 15px Manrope,sans-serif;margin:5px 0}.campaign-card-heading p{color:var(--muted);font-size:10px}.campaign-card-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.campaign-state{padding:5px 9px;border-radius:20px;background:var(--page);font-size:9px;font-weight:700;text-transform:uppercase;color:var(--muted)}.campaign-state.sending{color:#b27a25}.campaign-state.completed{color:#27966c}.campaign-state.failed{color:#d35d67}.campaign-progress-summary{display:flex;justify-content:space-between;margin-top:17px;color:var(--muted);font-size:10px}.campaign-progress-summary strong:first-child{color:var(--text)}.campaign-metrics{display:flex;flex-wrap:wrap;gap:20px;padding:10px 0;color:var(--muted);font-size:10px}.campaign-metrics strong{color:var(--text);margin-left:4px}.campaign-recipient-details{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.campaign-recipient-details summary{cursor:pointer;color:var(--text);font-size:11px;font-weight:700}.campaign-recipient-details summary span{margin-left:8px;color:var(--muted);font-size:10px;font-weight:400}
+@media(max-width:620px){.campaign-card-heading{flex-direction:column}.campaign-card{padding:14px}}
+
+/* Campaign termination action */
+.danger-button{padding:9px 12px;border:1px solid #d35d67;border-radius:8px;background:transparent;color:#d35d67;font:700 10px 'DM Sans',sans-serif;cursor:pointer}.danger-button:hover{background:#d35d6712}.danger-button:disabled{opacity:.5;cursor:not-allowed}
+.campaign-state.terminated{color:#d35d67}.queue-status.cancelled{color:#d35d67}

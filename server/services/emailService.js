@@ -23,7 +23,7 @@ function createTransport() {
     auth: { user: env.smtpUser, pass: env.smtpPass }
   });
 }
-export async function resolveMessage(input) {
+export async function resolveMessage(input, { allowMoreRecipients = false } = {}) {
   let source = input;
   if (input.draftId) {
     const drafts = await readJson(dataFiles.drafts);
@@ -43,7 +43,7 @@ export async function resolveMessage(input) {
   }
   const selected = recipients.filter((item) => ids.has(item.id));
   if (!selected.length) fail("Select at least one recipient or recipient group.");
-  if (selected.length > 100) fail("A single send request is limited to 100 recipients.");
+  if (!allowMoreRecipients && selected.length > 100) fail("A single send request is limited to 100 recipients. Use the sending queue for larger campaigns.");
   const attachmentIds = [...new Set(Array.isArray(source.attachmentIds) ? source.attachmentIds : [])];
   const metadata = await readJson(dataFiles.attachments);
   const attachments = attachmentIds.map((id) => {

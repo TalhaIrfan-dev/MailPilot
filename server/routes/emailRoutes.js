@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getEmailBatches, getEmailHistory, sendIndividualEmails } from "../services/emailService.js";
-import { createQueueBatch, getQueueBatch, listQueueBatches, pauseQueueBatch, resumeQueueBatch } from "../services/emailQueueService.js";
+import { createQueueBatch, getQueueBatch, listQueueBatches, pauseQueueBatch, resumeQueueBatch, startNextQueueBatch, terminateQueueBatch } from "../services/emailQueueService.js";
 import { cancelScheduledEmail, createScheduledEmail, getScheduledEmail, listScheduledEmails } from "../services/scheduledEmailService.js";
 
 const router = Router();
@@ -24,6 +24,14 @@ router.get("/queue/:id", async (req, res, next) => {
 });
 router.post("/queue/:id/pause", async (req, res, next) => {
   try { res.json({ success: true, batch: await pauseQueueBatch(req.params.id) }); }
+  catch (error) { next(error); }
+});
+router.post("/queue/:id/terminate", async (req, res, next) => {
+  try { res.json({ success: true, batch: await terminateQueueBatch(req.params.id) }); }
+  catch (error) { next(error); }
+});
+router.post("/queue/:id/next", async (req, res, next) => {
+  try { res.json({ success: true, batch: await startNextQueueBatch(req.params.id) }); }
   catch (error) { next(error); }
 });
 router.post("/queue/:id/resume", async (req, res, next) => {

@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import GroupsPage from "./GroupsPage.jsx";
 import ComposePage from "./ComposePage.jsx";
 import EmailHistoryPage from "./EmailHistoryPage.jsx";
+import CampaignsPage from "./CampaignsPage.jsx";
 import SettingsPage from "./SettingsPage.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-const emptyForm = { name: "", email: "", organization: "", notes: "" };
+const emptyForm = { name: "", email: "", backupEmail: "", organization: "", category: "", notes: "" };
 
 async function apiRequest(path, options = {}) {
   const response = await fetch(`${API_URL}${path}`, options);
@@ -31,7 +32,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [importData, setImportData] = useState(null);
-  const [mapping, setMapping] = useState({ name: "", email: "", organization: "", notes: "" });
+  const [mapping, setMapping] = useState({ name: "", email: "", backupEmail: "", organization: "", category: "", notes: "" });
   const [emailSummary, setEmailSummary] = useState({ total: 0, sent: 0, failed: 0, queued: 0, sending: 0 });
 
   async function loadRecipients(term = search) {
@@ -86,7 +87,9 @@ export default function App() {
     setForm({
       name: recipient.name,
       email: recipient.email,
+      backupEmail: recipient.backupEmail || "",
       organization: recipient.organization || "",
+      category: recipient.category || "",
       notes: recipient.notes || ""
     });
     setShowForm(true);
@@ -144,9 +147,11 @@ export default function App() {
       const data = await apiRequest("/api/recipients/import/preview", { method: "POST", body });
       setImportData(data);
       setMapping({
-        name: guessColumn(data.columns, ["name", "full name", "recipient", "contact name"]),
-        email: guessColumn(data.columns, ["email", "email address", "e-mail"]),
-        organization: guessColumn(data.columns, ["organization", "company", "university", "institution"]),
+        name: guessColumn(data.columns, ["name", "full name", "recipient", "contact name", "university name", "institution name"]),
+        email: guessColumn(data.columns, ["email", "email address", "e-mail", "primary email"]),
+        backupEmail: guessColumn(data.columns, ["backup email", "backup/dept email", "department email", "secondary email"]),
+        organization: guessColumn(data.columns, ["organization", "organization name", "company"]),
+        category: guessColumn(data.columns, ["category", "priority group", "priority"]),
         notes: guessColumn(data.columns, ["notes", "note", "comments"])
       });
     } catch (e) {
@@ -189,6 +194,7 @@ export default function App() {
           <button className={`nav-link ${page === "recipients" ? "active" : ""}`} onClick={() => setPage("recipients")}><span>♙</span> Recipients</button>
           <button className={`nav-link ${page === "groups" ? "active" : ""}`} onClick={() => setPage("groups")}><span>◫</span> Groups</button>
           <button className={`nav-link ${page === "compose" ? "active" : ""}`} onClick={() => setPage("compose")}><span>✉</span> Compose</button>
+          <button className={`nav-link ${page === "campaigns" ? "active" : ""}`} onClick={() => setPage("campaigns")}><span>▤</span> Campaigns</button>
           <span className="nav-link disabled"><span>⌁</span> Attachments <small>SOON</small></span>
           <button className={`nav-link ${page === "history" ? "active" : ""}`} onClick={() => setPage("history")}><span>◷</span> Email history</button>
           <button className={`nav-link ${page === "settings" ? "active" : ""}`} onClick={() => setPage("settings")}><span>⚙</span> Settings</button>
@@ -201,7 +207,7 @@ export default function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : page === "groups" ? "Groups" : page === "history" ? "Email history" : page === "settings" ? "Settings" : page === "groups" ? "Groups" : "Compose"}</h1></div>
+          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : page === "groups" ? "Groups" : page === "history" ? "Email history" : page === "settings" ? "Settings" : page === "campaigns" ? "Campaigns" : "Compose"}</h1></div>
           <div className="local-badge"><span /> Local workspace</div>
         </header>
 
@@ -236,12 +242,21 @@ export default function App() {
               </div>
             </section>
 
+            <section className="import-guidance panel">
+              <div className="import-guidance-heading"><strong>Before importing your Excel/CSV file</strong><a href="/templates/mailpilot-contact-template.csv" download>Download sample template ↓</a></div>
+              <p>Use the first row for column headers. Each following row should contain one contact. At minimum, include a <strong>Name</strong> (for example, University Name) and a valid <strong>Email</strong> (for example, Primary Email). Optional columns include Backup Email, Organization, Category, and Notes.</p>
+              <ul><li>Keep one contact per row and avoid merged cells.</li><li>Remove blank rows and check email addresses for typing errors.</li><li>Extra columns are okay. You will choose which columns to import in the next step.</li><li>Duplicate email addresses and invalid rows will be skipped.</li></ul>
+              <small>Supported files: .xlsx, .xls, and .csv. The first worksheet is used for Excel workbooks.</small>
+            </section>
+
             {showForm && <form className="recipient-form panel" onSubmit={saveRecipient}>
               <div className="form-heading"><h3>{editingId ? "Edit recipient" : "Add recipient"}</h3><button type="button" className="icon-button" onClick={() => setShowForm(false)}>×</button></div>
               <div className="form-grid">
                 <label>Full name *<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Ayesha Khan" /></label>
                 <label>Email address *<input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@example.com" /></label>
+                <label>Backup email<input type="email" value={form.backupEmail} onChange={(e) => setForm({ ...form, backupEmail: e.target.value })} placeholder="Optional secondary email" /></label>
                 <label>Organization<input value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} placeholder="Company or university" /></label>
+                <label>Category<input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="e.g. Top Priority" /></label>
                 <label>Notes<input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Optional notes" /></label>
               </div>
               <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy ? "Saving..." : "Save recipient"}</button></div>
@@ -253,7 +268,9 @@ export default function App() {
                 {[
                   ["name", "Name column *", true],
                   ["email", "Email column *", true],
+                  ["backupEmail", "Backup email column", false],
                   ["organization", "Organization column", false],
+                  ["category", "Category column", false],
                   ["notes", "Notes column", false]
                 ].map(([key, label, required]) => <label key={key}>{label}<select required={required} value={mapping[key]} onChange={(e) => setMapping({ ...mapping, [key]: e.target.value })}><option value="">Do not map</option>{importData.columns.map((column) => <option key={column} value={column}>{column}</option>)}</select></label>)}
               </div>
@@ -263,14 +280,14 @@ export default function App() {
 
             <section className="directory-panel panel">
               <div className="directory-heading"><div><h3>All recipients <span className="count-pill">{recipients.length}</span></h3><p>Search by name, email, organization, or notes.</p></div><input className="search-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search recipients..." /></div>
-              <div className="table-wrap"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>ORGANIZATION</th><th>NOTES</th><th>ACTIONS</th></tr></thead><tbody>
-                {recipients.map((recipient) => <tr key={recipient.id}><td><strong>{recipient.name}</strong></td><td>{recipient.email}</td><td>{recipient.organization || "—"}</td><td>{recipient.notes || "—"}</td><td><div className="row-actions"><button onClick={() => openEditRecipient(recipient)}>Edit</button><button className="delete-action" onClick={() => deleteRecipient(recipient.id)}>Delete</button></div></td></tr>)}
-                {!recipients.length && <tr><td colSpan="5" className="empty-state">No recipients found. Add a recipient or import an Excel file.</td></tr>}
+              <div className="table-wrap"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>BACKUP EMAIL</th><th>ORGANIZATION</th><th>CATEGORY</th><th>NOTES</th><th>ACTIONS</th></tr></thead><tbody>
+                {recipients.map((recipient) => <tr key={recipient.id}><td><strong>{recipient.name}</strong></td><td>{recipient.email}</td><td>{recipient.backupEmail || "—"}</td><td>{recipient.organization || "—"}</td><td>{recipient.category || "—"}</td><td>{recipient.notes || "—"}</td><td><div className="row-actions"><button onClick={() => openEditRecipient(recipient)}>Edit</button><button className="delete-action" onClick={() => deleteRecipient(recipient.id)}>Delete</button></div></td></tr>)}
+                {!recipients.length && <tr><td colSpan="7" className="empty-state">No recipients found. Add a recipient or import an Excel file.</td></tr>}
               </tbody></table></div>
             </section>
           </>
         ) : (
-          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} />
+          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "campaigns" ? <CampaignsPage onError={setError} onMessage={setMessage} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} />
         )}
         <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
       </main>

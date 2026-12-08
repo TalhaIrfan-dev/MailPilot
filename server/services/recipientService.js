@@ -11,15 +11,18 @@ export function normalizeEmail(value) {
 export function validateRecipient(input) {
   const name = String(input.name || "").trim();
   const email = normalizeEmail(input.email);
+  const backupEmail = normalizeEmail(input.backupEmail);
   const organization = String(input.organization || "").trim();
+  const category = String(input.category || "").trim();
   const notes = String(input.notes || "").trim();
 
   if (!name) return { valid: false, message: "Name is required." };
   if (!EMAIL_PATTERN.test(email)) return { valid: false, message: "Enter a valid email address." };
+  if (backupEmail && !EMAIL_PATTERN.test(backupEmail)) return { valid: false, message: "Enter a valid backup email address." };
 
   return {
     valid: true,
-    recipient: { name, email, organization, notes }
+    recipient: { name, email, backupEmail, organization, category, notes }
   };
 }
 
@@ -29,7 +32,7 @@ export async function listRecipients(search = "") {
   if (!term) return recipients;
 
   return recipients.filter((recipient) =>
-    [recipient.name, recipient.email, recipient.organization, recipient.notes]
+    [recipient.name, recipient.email, recipient.backupEmail, recipient.organization, recipient.category, recipient.notes]
       .some((value) => String(value || "").toLowerCase().includes(term))
   );
 }

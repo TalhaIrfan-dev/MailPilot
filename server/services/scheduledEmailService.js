@@ -14,7 +14,7 @@ export async function createScheduledEmail(input) {
   const scheduledAt = new Date(input.scheduledAt);
   if (!input.scheduledAt || Number.isNaN(scheduledAt.getTime())) fail("Choose a valid scheduled date and time.");
   if (scheduledAt.getTime() <= Date.now() + 5000) fail("Scheduled time must be at least 5 seconds in the future.");
-  const resolved = await resolveMessage(input);
+  const resolved = await resolveMessage(input, { allowMoreRecipients: true });
   const job = {
     id: randomUUID(), subject: resolved.subject, body: resolved.body,
     recipients: resolved.selected.map((recipient) => ({
