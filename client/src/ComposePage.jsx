@@ -72,6 +72,23 @@ export default function ComposePage({ onMessage, onError }) {
     } catch (error) { onError(error.message); }
     finally { setBusy(false); }
   }
+  async function sendEmails() {
+    if (!selectedRecipients.length) { onError("Select at least one recipient or group before sending."); return; }
+    if (!subject.trim() || !body.trim()) { onError("Enter an email subject and message before sending."); return; }
+    const confirmed = window.confirm("Send one separate email to each of " + selectedRecipients.length + " selected recipients? Delivery is simulated unless SMTP is enabled in server/.env.");
+    if (!confirmed) return;
+    setBusy(true); onError("");
+    try {
+      const result = await request("/api/email/send", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds })
+      });
+      onMessage(result.testMode
+        ? "Test mode: " + result.sent + " message(s) simulated; no real email was sent."
+        : "Email batch finished: " + result.sent + " sent, " + result.failed + " failed.");
+    } catch (error) { onError(error.message); }
+    finally { setBusy(false); }
+  }
   async function loadDraft(id) {
     try {
       const data = await request(`/api/composer/drafts/${id}`);
@@ -118,7 +135,7 @@ export default function ComposePage({ onMessage, onError }) {
     <>
       <section className="recipients-toolbar">
         <div><div className="eyebrow">MESSAGE WORKSPACE</div><h2>Compose an email</h2><p>Prepare personalized messages and save them for sending later.</p></div>
-        <div className="toolbar-actions"><button className="secondary-button" onClick={resetComposer}>New message</button><button className="primary-button" onClick={saveDraft} disabled={busy || (!subject.trim() && !body.trim())}>{busy ? "Saving..." : "Save draft"}</button></div>
+        <div className="toolbar-actions"><button className="secondary-button" onClick={resetComposer}>New message</button><button className="secondary-button" onClick={saveDraft} disabled={busy || (!subject.trim() && !body.trim())}>Save draft</button><button className="primary-button" onClick={sendEmails} disabled={busy || !subject.trim() || !body.trim() || !selectedRecipients.length}>{busy ? "Working..." : "Send individually"}</button></div>
       </section>
 
       <div className="compose-layout">
