@@ -302,3 +302,13 @@ td strong { font-size: 11px; }
 .draft-recipient-warning { position:relative; display:flex; flex-direction:column; gap:5px; margin:0 0 18px; padding:14px 44px 14px 16px; border:1px solid #f0c979; border-radius:10px; background:#fff8e8; color:#76510d; font-size:13px; line-height:1.5; }
 .draft-recipient-warning strong { font-size:13px; }
 .draft-recipient-warning button { position:absolute; top:9px; right:12px; border:0; background:transparent; color:inherit; font-size:21px; cursor:pointer; }
+
+
+/* Excel import instructions and template link */
+.import-guidance { margin-top: 12px; padding: 16px 19px; background: var(--surface); }
+.import-guidance-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; color:var(--text); font:700 12px Manrope,sans-serif; }
+.import-guidance-heading a { color:#6558d3; font:700 11px 'DM Sans',sans-serif; }
+.import-guidance p,.import-guidance li,.import-guidance small { color:var(--muted); font-size:11px; line-height:1.65; }
+.import-guidance p { margin:10px 0 7px; }
+.import-guidance ul { margin:6px 0 9px; padding-left:19px; }
+.import-guidance small { display:block; }
