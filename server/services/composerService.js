@@ -63,11 +63,14 @@ export async function saveDraft(input, id = null) {
   const body = String(input.body || "").trim();
   const recipientIds = Array.isArray(input.recipientIds) ? [...new Set(input.recipientIds)] : [];
   const groupIds = Array.isArray(input.groupIds) ? [...new Set(input.groupIds)] : [];
+  const attachmentIds = Array.isArray(input.attachmentIds) ? [...new Set(input.attachmentIds)] : [];
   if (!subject && !body && !recipientIds.length && !groupIds.length) fail("Add some content before saving a draft.");
   const recipients = await readJson(dataFiles.recipients);
   const groups = await readJson(dataFiles.groups);
+  const attachments = await readJson(dataFiles.attachments);
   if (recipientIds.some((value) => !recipients.some((item) => item.id === value))) fail("A selected recipient does not exist.", 404);
   if (groupIds.some((value) => !groups.some((item) => item.id === value))) fail("A selected group does not exist.", 404);
+  if (attachmentIds.some((value) => !attachments.some((item) => item.id === value))) fail("A selected attachment does not exist.", 404);
   let saved;
   await updateJson(dataFiles.drafts, (items) => {
     const now = new Date().toISOString();
