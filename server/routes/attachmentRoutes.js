@@ -20,7 +20,7 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024, files: 1 },
   fileFilter: (_req, file, callback) => {
     const extension = path.extname(file.originalname).toLowerCase();
-    if (!allowed.has(extension)) return callback(new Error("Unsupported file type. Upload PDF, DOC/DOCX, XLS/XLSX, CSV, TXT, PNG, or JPG files."));
+    if (!allowed.has(extension)) { const error = new Error("Unsupported file type. Upload PDF, DOC/DOCX, XLS/XLSX, CSV, TXT, PNG, or JPG files."); error.statusCode = 400; return callback(error); }
     callback(null, true);
   }
 });
