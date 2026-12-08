@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 import { env } from "../config/env.js";
-import { dataFiles, uploadsDirectory } from "../config/paths.js";
+import { dataFiles } from "../config/paths.js";
 import { readJson, updateJson } from "./jsonStore.js";
 import { resolveMessage, sendQueuedMessage } from "./emailService.js";
 
@@ -82,7 +81,7 @@ export async function createQueueBatch(input) {
   }));
   const batch = {
     id: batchId, subject: resolved.subject, body: resolved.body, attachments,
-    total: items.length, delayMs: Math.max(0, Math.min(60000, Number(input.delayMs ?? env.emailSendDelayMs))),
+    total: items.length, delayMs: Number.isFinite(Number(input.delayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(input.delayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
     status: "queued", testMode: env.emailTransport === "json",
     items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
