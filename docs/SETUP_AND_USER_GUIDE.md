@@ -3,8 +3,9 @@
 This guide explains how to install MailPilot on Windows, configure email sending, run the application, and use its main features.
 
 - Main project overview: [README.md](../README.md)
+- System usage instructions: [USER_GUIDE.md](USER_GUIDE.md)
 - Repository: https://github.com/TalhaIrfan-dev/MailPilot
-- Development branch: `feature/phase-1-foundation`
+- Release/default branch: `main`
 
 ---
 
@@ -34,14 +35,14 @@ Open PowerShell and run:
 ```powershell
 git clone https://github.com/TalhaIrfan-dev/MailPilot.git
 cd MailPilot
-git checkout feature/phase-1-foundation
+git checkout main
 ```
 
 If you already have the project folder, open its terminal and switch to the development branch:
 
 ```powershell
-git checkout feature/phase-1-foundation
-git pull origin feature/phase-1-foundation
+git checkout main
+git pull origin main
 ```
 
 Do not put your private `server/.env` file, contacts, or uploaded documents into Git.
@@ -217,11 +218,11 @@ To import a spreadsheet:
 2. Include a column containing each person's name and another containing their email address.
 3. Open **Recipients** and click **Import Excel**.
 4. Select your file.
-5. Review the preview and map the source columns to Name, Email, Organization, and Notes.
+5. Review the preview and map the source columns to Name, Email, Backup Email, Organization, Category, and Notes where those columns are present.
 6. Click the import button.
 7. Review the import summary. Duplicate email addresses and invalid rows are skipped.
 
-The import preview displays up to the first ten rows. The upload is processed in memory; the original spreadsheet is not retained as an uploaded file.
+The import preview displays up to the first ten rows. The upload is processed in memory; the original spreadsheet is not retained as an uploaded file. Name and primary email are the essential contact fields. Backup Email is stored as an alternate contact detail; the current sending workflow uses the primary Email field. Category is an optional label for classifying contacts.
 
 ### Step 2 — Create recipient groups
 
@@ -289,7 +290,14 @@ Only attach files you are authorized to share. Check that you have selected the 
 4. Use the send/queue action in Compose.
 5. Open the queue/progress area and monitor each recipient's result.
 
-The queue sends messages individually and sequentially. You can pause and resume an active batch. A message already being processed is allowed to finish before the worker pauses.
+The queue sends messages individually and sequentially. Open the **Campaigns** page to monitor campaign progress, batch breakdowns, and individual recipient results. Campaign controls include:
+
+- **Pause / Resume:** Temporarily stop or continue an active campaign. A message already being processed may finish before the pause takes effect.
+- **Automatic batch progression:** The next batch starts after the current batch completes.
+- **Manual batch progression:** The campaign waits after each batch. Select **Start batch N** on the Campaigns page when you are ready to continue.
+- **Terminate:** Stop the campaign and cancel recipients that are still queued. A message already being sent may finish; messages already sent cannot be recalled.
+
+The Campaigns page refreshes active campaign information automatically. You can also use its Refresh button.
 
 **JSON test mode does not send real email.** A test-mode result marked sent means the test transport generated the message, not that a recipient received it.
 
@@ -306,14 +314,20 @@ When you are ready for real sending, configure SMTP as described in Section 6, r
 
 When the scheduled time arrives, the scheduler transfers the job into the sending queue. Once processing begins, it can no longer be cancelled through the scheduled-job cancellation action.
 
-### Step 9 — Review email history and dashboard
+### Step 9 — Monitor campaigns
+
+Open **Campaigns** from the left navigation after adding a campaign to the queue. Each campaign shows its subject, creation time, total recipients, processing progress, status, batch breakdown, and recipient-level results. Status counts distinguish queued, sending, sent, failed, and cancelled recipients. Cancelled recipients are those that were still queued when a campaign was terminated; they are not SMTP delivery failures.
+
+For click-by-click instructions for every workspace page, see the [System User Guide](USER_GUIDE.md).
+
+### Step 10 — Review email history and dashboard
 
 - **Email history** shows individual recipient results. Search and use the available filters to inspect statuses, batches, and errors.
 - **Dashboard** summarizes workspace and delivery activity.
 - In JSON test mode, remember that a generated test message is not a real delivery.
 - In SMTP mode, an accepted message means the SMTP server accepted it; it does not guarantee inbox placement.
 
-### Step 10 — Change workspace settings
+### Step 11 — Change workspace settings
 
 Open **Settings** to change preferences such as:
 
