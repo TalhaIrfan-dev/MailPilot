@@ -8,6 +8,7 @@ MailPilot is a local-first email management application for importing recipients
 
 - **Phase 1:** React/Vite frontend, Express API, local JSON storage, upload directories, and development setup.
 - **Phase 2:** Recipient create, read, update, delete, search, and Excel/CSV import with preview, column mapping, validation, and duplicate detection.
+- **Phase 3:** Create, edit, and delete recipient groups; view group members; add and remove recipients without duplicating or deleting recipient records.
 
 ## Technology stack
 
@@ -100,6 +101,22 @@ The backend also exposes these endpoints:
 
 Spreadsheet import is processed in memory. The uploaded spreadsheet itself is not retained on the server. Imported recipient records are saved to `server/data/recipients.json`.
 
+## Recipient groups
+
+Open the Groups section to create named groups, add or remove existing recipients, and view each group's membership. Group names are unique (case-insensitive). A recipient can belong to multiple groups, and duplicate membership is prevented. Deleting a group removes only its group record; recipients remain in the directory.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/groups` | List groups; optional `?search=` |
+| GET | `/api/groups/:id` | Get group details and member records |
+| POST | `/api/groups` | Create a group |
+| PUT | `/api/groups/:id` | Update group name or description |
+| DELETE | `/api/groups/:id` | Delete a group without deleting recipients |
+| POST | `/api/groups/:id/recipients` | Add recipient IDs to a group |
+| DELETE | `/api/groups/:id/recipients/:recipientId` | Remove one recipient from a group |
+
+Groups and their recipient ID memberships are saved in `server/data/groups.json`.
+
 ## Local storage
 
 The backend initializes these files inside `server/data/` on first startup:
@@ -132,6 +149,7 @@ MailPilot/
 ├── client/
 │   ├── src/
 │   │   ├── App.jsx
+│   │   ├── GroupsPage.jsx
 │   │   ├── main.jsx
 │   │   └── styles.css
 │   ├── index.html
@@ -142,8 +160,10 @@ MailPilot/
 │   ├── data/                 # Generated local JSON files; ignored by Git
 │   ├── middleware/
 │   ├── routes/
+│   │   ├── groupRoutes.js
 │   │   └── recipientRoutes.js
 │   ├── services/
+│   │   ├── groupService.js
 │   │   ├── jsonStore.js
 │   │   └── recipientService.js
 │   ├── uploads/              # Private local documents; ignored by Git
@@ -159,7 +179,7 @@ MailPilot/
 
 1. Foundation and JSON storage
 2. Excel importing and recipient management
-3. Recipient groups
+3. Recipient groups (implemented)
 4. Email composer, templates, and drafts
 5. Attachment management
 6. SMTP configuration and individual email sending
