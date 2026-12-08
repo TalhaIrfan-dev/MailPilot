@@ -218,7 +218,7 @@ export default function ComposePage({ onMessage, onError }) {
       </section>
 
       {queueBatch && <section className="panel queue-progress">
-        <div className="form-heading"><div><div className="eyebrow">SENDING QUEUE</div><h3>Batch progress</h3><p>{queueBatch.testMode ? "Test mode · no real email is sent" : "SMTP delivery mode"}</p></div>
+        <div className="form-heading"><div><div className="eyebrow">SENDING QUEUE</div><h3>Campaign progress</h3><p>{queueBatch.testMode ? "Test mode · no real email is sent" : "SMTP delivery mode"}</p></div>
           {["queued", "sending"].includes(queueBatch.status) && <button className="secondary-button" disabled={queueBusy} onClick={() => controlQueue("pause")}>Pause</button>}
           {queueBatch.status === "paused" && <button className="primary-button" disabled={queueBusy} onClick={() => controlQueue("resume")}>Resume</button>}
         </div>
