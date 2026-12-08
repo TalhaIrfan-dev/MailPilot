@@ -51,8 +51,14 @@ async function runWorker() {
       const batch = batches.find((item) => item.status === "queued" || item.status === "sending");
       if (!batch) break;
       if (batch.status === "paused") continue;
-      const next = batch.items.find((item) => item.status === "queued");
+      const activeBatchNumber = Number(batch.currentBatchNumber) || 1;
+      const next = batch.items.find((item) => item.status === "queued" && (batch.batchMode !== "manual" || item.batchNumber === activeBatchNumber));
       if (!next) {
+        const hasQueued = batch.items.some((item) => item.status === "queued");
+        if (hasQueued && batch.batchMode === "manual") {
+          await updateBatch(batch.id, (current) => ({ ...current, status: "waiting_next_batch", updatedAt: new Date().toISOString() }));
+          break;
+        }
         await updateBatch(batch.id, (current) => ({ ...current, status: current.items.some((item) => item.status === "failed") ? "completed_with_errors" : "completed", completedAt: new Date().toISOString() }));
         continue;
       }
@@ -107,7 +113,7 @@ export async function createQueueBatchFromResolved(resolved, delayMs, sourceSche
   }));
   const batch = {
     id: batchId, sourceScheduleId, subject: resolved.subject, body: resolved.body, attachments,
-    total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), delayMs: Number.isFinite(Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
+    total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: input.batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1, delayMs: Number.isFinite(Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
     status: "queued", testMode: env.emailTransport === "json",
     items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
@@ -128,6 +134,16 @@ export async function pauseQueueBatch(id) {
     if (!["queued", "sending"].includes(current.status)) fail("Only an active queue batch can be paused.", 409);
     return { ...current, status: "paused", updatedAt: new Date().toISOString() };
   });
+  return summarize(batch);
+}
+export async function startNextQueueBatch(id) {
+  const batch = await updateBatch(id, (current) => {
+    if (current.status !== "waiting_next_batch") fail("This campaign is not waiting for the next batch.", 409);
+    const nextNumber = (Number(current.currentBatchNumber) || 1) + 1;
+    if (!current.items.some((item) => item.status === "queued" && item.batchNumber === nextNumber)) fail("There is no next batch to start.", 409);
+    return { ...current, currentBatchNumber: nextNumber, status: "queued", updatedAt: new Date().toISOString() };
+  });
+  runWorker();
   return summarize(batch);
 }
 export async function resumeQueueBatch(id) {
