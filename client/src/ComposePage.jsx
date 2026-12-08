@@ -33,6 +33,8 @@ export default function ComposePage({ onMessage, onError }) {
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [previewRecipientId, setPreviewRecipientId] = useState("");
+  const [queueBatch, setQueueBatch] = useState(null);
+  const [queueBusy, setQueueBusy] = useState(false);
 
   async function refreshLists() {
     const [r, g, t, d, a] = await Promise.all([
@@ -53,6 +55,15 @@ export default function ComposePage({ onMessage, onError }) {
     return recipients.filter((recipient) => ids.has(recipient.id));
   }, [recipients, groups, recipientIds, groupIds]);
   const previewRecipient = recipients.find((item) => item.id === previewRecipientId) || selectedRecipients[0] || null;
+
+  useEffect(() => {
+    if (!queueBatch?.id || !["queued", "sending", "paused"].includes(queueBatch.status)) return;
+    let active = true;
+    const refreshQueue = async () => { try { const data = await request(`/api/email/queue/${queueBatch.id}`); if (active) setQueueBatch(data.batch); } catch (error) { if (active) onError(error.message); } };
+    refreshQueue();
+    const timer = window.setInterval(refreshQueue, 1000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [queueBatch?.id, queueBatch?.status]);
 
   function resetComposer() {
     setDraftId(null); setTemplateId(""); setSubject(""); setBody("");
@@ -75,19 +86,28 @@ export default function ComposePage({ onMessage, onError }) {
   async function sendEmails() {
     if (!selectedRecipients.length) { onError("Select at least one recipient or group before sending."); return; }
     if (!subject.trim() || !body.trim()) { onError("Enter an email subject and message before sending."); return; }
-    const confirmed = window.confirm("Send one separate email to each of " + selectedRecipients.length + " selected recipients? Delivery is simulated unless SMTP is enabled in server/.env.");
+    const confirmed = window.confirm("Add " + selectedRecipients.length + " individual email(s) to the sending queue? Test mode simulates delivery unless SMTP is enabled in server/.env.");
     if (!confirmed) return;
     setBusy(true); onError("");
     try {
-      const result = await request("/api/email/send", {
+      const result = await request("/api/email/queue", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds })
       });
-      onMessage(result.testMode
-        ? "Test mode: " + result.sent + " message(s) simulated; no real email was sent."
-        : "Email batch finished: " + result.sent + " sent, " + result.failed + " failed.");
+      setQueueBatch(result.batch);
+      onMessage(result.batch.testMode ? "Queue created. Test mode will simulate delivery; no real email will be sent." : "Email batch added to the sending queue.");
     } catch (error) { onError(error.message); }
     finally { setBusy(false); }
+  }
+  async function controlQueue(action) {
+    if (!queueBatch) return;
+    setQueueBusy(true); onError("");
+    try {
+      const result = await request(`/api/email/queue/${queueBatch.id}/${action}`, { method: "POST" });
+      setQueueBatch(result.batch);
+      onMessage(action === "pause" ? "Sending queue paused." : "Sending queue resumed.");
+    } catch (error) { onError(error.message); }
+    finally { setQueueBusy(false); }
   }
   async function loadDraft(id) {
     try {
@@ -137,6 +157,17 @@ export default function ComposePage({ onMessage, onError }) {
         <div><div className="eyebrow">MESSAGE WORKSPACE</div><h2>Compose an email</h2><p>Prepare personalized messages and save them for sending later.</p></div>
         <div className="toolbar-actions"><button className="secondary-button" onClick={resetComposer}>New message</button><button className="secondary-button" onClick={saveDraft} disabled={busy || (!subject.trim() && !body.trim())}>Save draft</button><button className="primary-button" onClick={sendEmails} disabled={busy || !subject.trim() || !body.trim() || !selectedRecipients.length}>{busy ? "Working..." : "Send individually"}</button></div>
       </section>
+
+      {queueBatch && <section className="panel queue-progress">
+        <div className="form-heading"><div><div className="eyebrow">SENDING QUEUE</div><h3>Batch progress</h3><p>{queueBatch.testMode ? "Test mode · no real email is sent" : "SMTP delivery mode"}</p></div>
+          {["queued", "sending"].includes(queueBatch.status) && <button className="secondary-button" disabled={queueBusy} onClick={() => controlQueue("pause")}>Pause</button>}
+          {queueBatch.status === "paused" && <button className="primary-button" disabled={queueBusy} onClick={() => controlQueue("resume")}>Resume</button>}
+        </div>
+        <div className="queue-progress-meta"><strong>{queueBatch.completed || 0} / {queueBatch.total} processed</strong><span>{queueBatch.status.replaceAll("_", " ")}</span></div>
+        <div className="queue-progress-track"><span style={{ width: (((queueBatch.completed || 0) / Math.max(queueBatch.total, 1)) * 100) + "%" }} /></div>
+        <div className="queue-counts"><span>Queued: {queueBatch.queued || 0}</span><span>Sending: {queueBatch.sending || 0}</span><span>Sent: {queueBatch.sent || 0}</span><span>Failed: {queueBatch.failed || 0}</span></div>
+        <div className="queue-results">{queueBatch.items?.map((item) => <div className="queue-result-row" key={item.id}><span className={"queue-status " + item.status}>{item.status}</span><span>{item.recipientName || item.recipientEmail}</span><small>{item.error || item.recipientEmail}</small></div>)}</div>
+      </section>}
 
       <div className="compose-layout">
         <section className="panel compose-editor">
