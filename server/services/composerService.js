@@ -64,7 +64,7 @@ export async function saveDraft(input, id = null) {
   const recipientIds = Array.isArray(input.recipientIds) ? [...new Set(input.recipientIds)] : [];
   const groupIds = Array.isArray(input.groupIds) ? [...new Set(input.groupIds)] : [];
   const attachmentIds = Array.isArray(input.attachmentIds) ? [...new Set(input.attachmentIds)] : [];
-  if (!subject && !body && !recipientIds.length && !groupIds.length) fail("Add some content before saving a draft.");
+  if (!subject && !body && !recipientIds.length && !groupIds.length && !attachmentIds.length) fail("Add some content before saving a draft.");
   const recipients = await readJson(dataFiles.recipients);
   const groups = await readJson(dataFiles.groups);
   const attachments = await readJson(dataFiles.attachments);
@@ -75,7 +75,7 @@ export async function saveDraft(input, id = null) {
   await updateJson(dataFiles.drafts, (items) => {
     const now = new Date().toISOString();
     const values = {
-      subject, body, recipientIds, groupIds,
+      subject, body, recipientIds, groupIds, attachmentIds,
       templateId: text(input.templateId) || null,
       updatedAt: now
     };
