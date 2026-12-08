@@ -36,9 +36,9 @@
 
 The main README provides a quick overview of MailPilot. **For complete, step-by-step installation and usage instructions, see the documentation in the `docs/` folder.**
 
-➡️ **[Open the Detailed Setup & User Guide](docs/SETUP_AND_USER_GUIDE.md)**
+➡️ **[Setup & Configuration Guide](docs/SETUP_AND_USER_GUIDE.md)** · **[System User Guide](docs/USER_GUIDE.md)**
 
-It covers prerequisites, installation, running the frontend and backend, environment configuration, SMTP setup, and how to use MailPilot's features.
+The setup guide covers installation, environment configuration, and SMTP. The system user guide explains the workspace screens and the complete contact-to-campaign workflow.
 
 ---
 
@@ -85,12 +85,12 @@ MailPilot is **local-first**: application records are stored as JSON files on th
   </tr>
   <tr>
     <td>
-      <h3>⏳ Queue & scheduling</h3>
-      Process messages sequentially, monitor progress, pause/resume batches, and schedule future sends.
+      <h3>⏳ Queue, batches & scheduling</h3>
+      Process messages sequentially, choose automatic or manual batch progression, pause/resume or terminate campaigns, and schedule future sends.
     </td>
     <td>
-      <h3>📊 History & dashboard</h3>
-      Search message history, filter outcomes, inspect recipient-level results, and review delivery metrics.
+      <h3>📊 Campaigns, history & dashboard</h3>
+      Monitor campaign and batch progress, inspect recipient-level results, and review email history and delivery metrics.
     </td>
   </tr>
 </table>
@@ -146,7 +146,7 @@ Each recipient receives an individual message rather than being exposed to a sha
 ```bash
 git clone https://github.com/TalhaIrfan-dev/MailPilot.git
 cd MailPilot
-git checkout feature/phase-1-foundation
+git checkout main
 ```
 
 ### 2. Install dependencies
@@ -257,10 +257,11 @@ Provide the correct SMTP host, port, TLS configuration, account credentials, and
 - Selected recipients are expanded into individual queue items.
 - Duplicate recipient targets are removed.
 - Messages are processed sequentially with a configurable delay.
-- Queue progress and per-recipient outcomes are available in the workspace.
-- Active batches can be paused and resumed.
-- Scheduled messages are transferred to the sending queue when due.
-- A scheduled job can be cancelled while it is still scheduled.
+- Campaign progress, batch summaries, and individual recipient outcomes are shown on the separate **Campaigns** page.
+- Choose **Automatic** progression to continue to the next batch when the current batch completes, or **Manual** progression to wait for you to start each next batch.
+- Active campaigns can be paused and resumed. A campaign can also be terminated; remaining queued recipients are cancelled.
+- An email already being sent may still finish after termination. Emails already sent cannot be recalled.
+- Scheduled messages are transferred to the sending queue when due. A scheduled job can be cancelled while it is still scheduled.
 
 The queue and scheduler run inside the single Node.js backend process. This JSON-backed implementation is **not a distributed multi-instance queue**; run one backend instance only.
 
@@ -347,7 +348,11 @@ MailPilot exposes REST endpoints through the Express backend.
 | Composer | `GET /api/composer/drafts` | List drafts |
 | Composer | `POST /api/composer/drafts` | Save a draft |
 | Email | `POST /api/email/queue` | Create a sending batch |
-| Email | `GET /api/email/queue` | List queue batches |
+| Email | `GET /api/email/queue` | List campaigns and queue batches |
+| Email | `POST /api/email/queue/:id/pause` | Pause an active campaign |
+| Email | `POST /api/email/queue/:id/resume` | Resume a paused campaign |
+| Email | `POST /api/email/queue/:id/next` | Start the next manual batch |
+| Email | `POST /api/email/queue/:id/terminate` | Terminate a campaign and cancel remaining queued items |
 | Email | `GET /api/email/history` | Read email history |
 | Email | `POST /api/email/schedule` | Schedule a message |
 | Attachments | `GET /api/attachments` | List attachment metadata |
@@ -370,11 +375,19 @@ Before using real SMTP delivery, verify the main workflows locally in JSON test 
 - [ ] Save and reuse a template.
 - [ ] Upload, select, download, and delete an attachment.
 - [ ] Queue a test message and inspect per-recipient results.
-- [ ] Pause and resume a queue batch.
+- [ ] Pause and resume a campaign from the Campaigns page.
+- [ ] Test automatic batch progression with more recipients than the configured batch size.
+- [ ] Test manual progression and use Start batch N to continue.
+- [ ] Terminate a campaign and confirm remaining queued recipients are cancelled.
 - [ ] Schedule a message and cancel it before it is processed.
 - [ ] Build the frontend using `npm run build`.
 
 Automated email tests should use a mock or test transport and must never send real emails.
+
+## 📖 User documentation
+
+- [Setup & Configuration Guide](docs/SETUP_AND_USER_GUIDE.md)
+- [System User Guide](docs/USER_GUIDE.md)
 
 ## 🛣️ Development roadmap
 
