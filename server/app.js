@@ -10,6 +10,7 @@ import composerRoutes from "./routes/composerRoutes.js";
 import attachmentRoutes from "./routes/attachmentRoutes.js";
 import emailRoutes from "./routes/emailRoutes.js";
 import { initializeEmailQueue } from "./services/emailQueueService.js";
+import { initializeEmailScheduler } from "./services/scheduledEmailService.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -38,6 +39,7 @@ async function startServer() {
   try {
     await initializeStorage();
     await initializeEmailQueue();
+    await initializeEmailScheduler();
     app.listen(env.port, () => {
       console.log(`MailPilot API running at http://localhost:${env.port}`);
     });
