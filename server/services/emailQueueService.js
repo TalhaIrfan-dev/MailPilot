@@ -76,6 +76,13 @@ export async function createQueueBatch(input) {
   return createQueueBatchFromResolved(resolved, input.delayMs, null);
 }
 export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null) {
+  const preferences = await readJson(dataFiles.settings);
+  const maximumBatchSize = Number(preferences.maximumBatchSize) || 50;
+  if (resolved.selected.length > maximumBatchSize) {
+    const error = new Error(`This workspace allows up to ${maximumBatchSize} recipients per queue batch.`);
+    error.statusCode = 400;
+    throw error;
+  }
   if (sourceScheduleId) {
     const existing = (await readJson(dataFiles.emailQueue)).find((item) => item.sourceScheduleId === sourceScheduleId);
     if (existing) return summarize(existing);
@@ -88,7 +95,7 @@ export async function createQueueBatchFromResolved(resolved, delayMs, sourceSche
   }));
   const batch = {
     id: batchId, sourceScheduleId, subject: resolved.subject, body: resolved.body, attachments,
-    total: items.length, delayMs: Number.isFinite(Number(delayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
+    total: items.length, delayMs: Number.isFinite(Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
     status: "queued", testMode: env.emailTransport === "json",
     items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
