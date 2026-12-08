@@ -317,3 +317,28 @@ Compose supports scheduling a message for a future date and time. Scheduled jobs
 | DELETE | `/api/email/scheduled/:id` | Cancel a job that is still scheduled |
 
 The scheduler and queue run inside the single Node.js backend process. Run one backend instance only; this JSON-backed scheduler is not a distributed multi-instance service. JSON test transport remains the default and does not send real email.
+
+
+## Application settings and quality checks
+
+Open Settings in the workspace to edit the sender display name, email signature preference, queue delay for new batches, maximum recipients per batch preference, attachment-size preference, and theme. Preferences are stored in `server/data/settings.json`. SMTP credentials are intentionally not exposed through the UI; configure them only in the backend `server/.env` file. The signature is saved for reuse but is not automatically appended to messages in this phase. The attachment-size preference is informational; the current upload route still enforces its existing 10 MB limit.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/settings` | Read workspace preferences |
+| PUT | `/api/settings` | Validate and save workspace preferences |
+
+### Validation and test checklist
+
+Before enabling real SMTP delivery, verify the following locally with `EMAIL_TRANSPORT=json`:
+
+1. Start the backend and frontend using `npm run dev`.
+2. Open Settings, change preferences, save, refresh, and confirm values persist.
+3. Submit invalid values (negative delay, batch size above 100, unsupported theme) and confirm the API rejects them with HTTP 400.
+4. Create a test recipient and group; verify duplicate email and duplicate membership validation.
+5. Create a draft, template, and attachment; verify read/update/delete behavior.
+6. Queue a message in JSON test mode and confirm it is recorded as a generated test message, not a delivered email.
+7. Schedule a message for a future time, confirm it appears in the scheduled list, cancel it, and confirm cancelled jobs are not queued.
+8. Run the production build with `npm run build` from the repository root and resolve any reported errors.
+
+Automated email tests must use a mock/test transport and must never send real email. This repository update documents the test plan; the checks above still need to be run in a local development environment.
