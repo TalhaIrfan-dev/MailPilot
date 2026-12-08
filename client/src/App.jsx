@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import GroupsPage from "./GroupsPage.jsx";
 import ComposePage from "./ComposePage.jsx";
+import EmailHistoryPage from "./EmailHistoryPage.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const emptyForm = { name: "", email: "", organization: "", notes: "" };
@@ -30,6 +31,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [importData, setImportData] = useState(null);
   const [mapping, setMapping] = useState({ name: "", email: "", organization: "", notes: "" });
+  const [emailSummary, setEmailSummary] = useState({ total: 0, sent: 0, failed: 0, queued: 0, sending: 0 });
 
   async function loadRecipients(term = search) {
     const data = await apiRequest(`/api/recipients?search=${encodeURIComponent(term)}`);
@@ -45,6 +47,12 @@ export default function App() {
         setRecipients(data.recipients);
       })
       .catch(() => { if (active) setApiStatus("offline"); });
+    Promise.all([apiRequest("/api/email/history"), apiRequest("/api/email/queue")]).then(([historyData, queueData]) => {
+      if (!active) return;
+      const history = historyData.history || [];
+      const batches = queueData.batches || [];
+      setEmailSummary({ total: history.length, sent: history.filter((item) => item.status === "sent").length, failed: history.filter((item) => item.status === "failed").length, queued: batches.reduce((sum, item) => sum + (item.queued || 0), 0), sending: batches.reduce((sum, item) => sum + (item.sending || 0), 0) });
+    }).catch(() => {});
     return () => { active = false; };
   }, []);
 
@@ -181,7 +189,7 @@ export default function App() {
           <button className={`nav-link ${page === "groups" ? "active" : ""}`} onClick={() => setPage("groups")}><span>◫</span> Groups</button>
           <button className={`nav-link ${page === "compose" ? "active" : ""}`} onClick={() => setPage("compose")}><span>✉</span> Compose</button>
           <span className="nav-link disabled"><span>⌁</span> Attachments <small>SOON</small></span>
-          <span className="nav-link disabled"><span>◷</span> Email history <small>SOON</small></span>
+          <button className={`nav-link ${page === "history" ? "active" : ""}`} onClick={() => setPage("history")}><span>◷</span> Email history</button>
         </nav>
         <div className="sidebar-bottom">
           <div className="api-indicator"><span className={`status-dot ${apiStatus}`} /> API {apiStatus}</div>
@@ -191,7 +199,7 @@ export default function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : page === "groups" ? "Groups" : "Compose"}</h1></div>
+          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : page === "groups" ? "Groups" : page === "history" ? "Email history" : "Compose"}</h1></div>
           <div className="local-badge"><span /> Local workspace</div>
         </header>
 
@@ -209,11 +217,11 @@ export default function App() {
               </div>
               <div className="welcome-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="mail-illustration"><div className="mail-flap" /><div className="mail-line line-one" /><div className="mail-line line-two" /><div className="mail-line line-three" /><div className="mail-check">✓</div></div><span className="spark spark-one">✦</span><span className="spark spark-two">✧</span></div>
             </section>
-            <section className="section-heading"><div><div className="eyebrow">YOUR DATA</div><h2>Workspace overview</h2></div><span className="phase-tag">Phase 2 · Recipients</span></section>
+            <section className="section-heading"><div><div className="eyebrow">YOUR DATA</div><h2>Workspace overview</h2></div><span className="phase-tag">Email workspace</span></section>
             <section className="setup-grid">
               <article className="setup-card"><div className="card-icon purple">♙</div><div className="card-status">LIVE</div><h3>Total recipients</h3><strong className="stat-number">{stats.total}</strong><p>Contacts saved in your local workspace.</p></article>
               <article className="setup-card"><div className="card-icon orange">▤</div><div className="card-status">JSON</div><h3>Organizations</h3><strong className="stat-number">{stats.organizations}</strong><p>Unique organizations represented by your contacts.</p></article>
-              <article className="setup-card"><div className="card-icon green">✓</div><div className="card-status">READY</div><h3>Excel import</h3><p>Upload a spreadsheet, map its columns, preview records, and import contacts.</p><button className="text-button" onClick={() => setPage("recipients")}>Open recipients →</button></article>
+              <article className="setup-card"><div className="card-icon green">✉</div><div className="card-status">DELIVERY</div><h3>Emails sent</h3><strong className="stat-number">{emailSummary.sent}</strong><p>{emailSummary.failed} failed · {emailSummary.queued + emailSummary.sending} currently pending or sending.</p><button className="text-button" onClick={() => setPage("history")}>View email history →</button></article>
             </section>
           </>
         ) : page === "recipients" ? (
@@ -260,7 +268,7 @@ export default function App() {
             </section>
           </>
         ) : (
-          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : <ComposePage onMessage={setMessage} onError={setError} />
+          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : <ComposePage onMessage={setMessage} onError={setError} />
         )}
         <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
       </main>
