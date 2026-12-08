@@ -24,7 +24,23 @@ function summarize(batch) {
     result[item.status] = (result[item.status] || 0) + 1;
     return result;
   }, {});
-  return { ...batch, queued: counts.queued || 0, sending: counts.sending || 0, sent: counts.sent || 0, failed: counts.failed || 0, completed: (counts.sent || 0) + (counts.failed || 0) };
+  const batchSize = Math.max(1, Number(batch.batchSize) || batch.total || 1);
+  const batchGroups = [];
+  for (let start = 0; start < batch.total; start += batchSize) {
+    const items = batch.items.slice(start, start + batchSize);
+    const groupCounts = items.reduce((result, item) => {
+      result[item.status] = (result[item.status] || 0) + 1;
+      return result;
+    }, {});
+    const done = (groupCounts.sent || 0) + (groupCounts.failed || 0);
+    batchGroups.push({
+      number: batchGroups.length + 1, start: start + 1, end: start + items.length, total: items.length,
+      queued: groupCounts.queued || 0, sending: groupCounts.sending || 0,
+      sent: groupCounts.sent || 0, failed: groupCounts.failed || 0, completed: done,
+      status: done === items.length ? ((groupCounts.failed || 0) ? "completed_with_errors" : "completed") : (groupCounts.sending ? "sending" : (done ? "in_progress" : "queued"))
+    });
+  }
+  return { ...batch, batchGroups, batchCount: batchGroups.length, queued: counts.queued || 0, sending: counts.sending || 0, sent: counts.sent || 0, failed: counts.failed || 0, completed: (counts.sent || 0) + (counts.failed || 0) };
 }
 async function runWorker() {
   if (workerRunning) return;
@@ -72,30 +88,26 @@ export async function initializeEmailQueue() {
   runWorker();
 }
 export async function createQueueBatch(input) {
-  const resolved = await resolveMessage(input);
+  const resolved = await resolveMessage(input, { allowMoreRecipients: true });
   return createQueueBatchFromResolved(resolved, input.delayMs, null);
 }
 export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null) {
   const preferences = await readJson(dataFiles.settings);
-  const maximumBatchSize = Number(preferences.maximumBatchSize) || 50;
-  if (resolved.selected.length > maximumBatchSize) {
-    const error = new Error(`This workspace allows up to ${maximumBatchSize} recipients per queue batch.`);
-    error.statusCode = 400;
-    throw error;
-  }
+  const maximumBatchSize = Math.max(1, Math.min(100, Number(preferences.maximumBatchSize) || 100));
   if (sourceScheduleId) {
     const existing = (await readJson(dataFiles.emailQueue)).find((item) => item.sourceScheduleId === sourceScheduleId);
     if (existing) return summarize(existing);
   }
   const batchId = randomUUID();
   const attachments = resolved.attachments;
-  const items = resolved.selected.map((recipient) => ({
+  const items = resolved.selected.map((recipient, index) => ({
     id: randomUUID(), recipient: { id: recipient.id, name: recipient.name, email: recipient.email, organization: recipient.organization || "" },
-    recipientId: recipient.id, recipientName: recipient.name, recipientEmail: recipient.email, status: "queued", createdAt: new Date().toISOString()
+    recipientId: recipient.id, recipientName: recipient.name, recipientEmail: recipient.email,
+    batchNumber: Math.floor(index / maximumBatchSize) + 1, status: "queued", createdAt: new Date().toISOString()
   }));
   const batch = {
     id: batchId, sourceScheduleId, subject: resolved.subject, body: resolved.body, attachments,
-    total: items.length, delayMs: Number.isFinite(Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
+    total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), delayMs: Number.isFinite(Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
     status: "queued", testMode: env.emailTransport === "json",
     items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
