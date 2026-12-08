@@ -110,6 +110,14 @@ export async function removeRecipient(id) {
     error.statusCode = 404;
     throw error;
   }
+
+  await updateJson(dataFiles.groups, (groups) => groups.map((group) => {
+    const recipientIds = group.recipientIds.filter((recipientId) => recipientId !== id);
+    return recipientIds.length === group.recipientIds.length
+      ? group
+      : { ...group, recipientIds, updatedAt: new Date().toISOString() };
+  }));
+
   return true;
 }
 
