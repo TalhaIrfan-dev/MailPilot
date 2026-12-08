@@ -331,3 +331,4 @@ td strong { font-size: 11px; }
 
 /* Campaign termination action */
 .danger-button{padding:9px 12px;border:1px solid #d35d67;border-radius:8px;background:transparent;color:#d35d67;font:700 10px 'DM Sans',sans-serif;cursor:pointer}.danger-button:hover{background:#d35d6712}.danger-button:disabled{opacity:.5;cursor:not-allowed}
+.campaign-state.terminated{color:#d35d67}.queue-status.cancelled{color:#d35d67}
