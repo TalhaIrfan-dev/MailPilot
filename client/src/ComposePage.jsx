@@ -35,8 +35,6 @@ export default function ComposePage({ onMessage, onError }) {
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [previewRecipientId, setPreviewRecipientId] = useState("");
-  const [queueBatch, setQueueBatch] = useState(null);
-  const [queueBusy, setQueueBusy] = useState(false);
   const [scheduledAt, setScheduledAt] = useState("");
   const [scheduledEmails, setScheduledEmails] = useState([]);
   const [scheduleBusy, setScheduleBusy] = useState(false);
@@ -50,31 +48,7 @@ export default function ComposePage({ onMessage, onError }) {
   }
   useEffect(() => {
     refreshLists().catch((error) => onError(error.message));
-    request("/api/email/queue")
-      .then((data) => {
-        const latestBatch = (data.batches || [])[0];
-        if (latestBatch) setQueueBatch(latestBatch);
-      })
-      .catch((error) => onError(error.message));
   }, []);
-
-  useEffect(() => {
-    if (!queueBatch?.id || !["queued", "sending", "paused"].includes(queueBatch.status)) return undefined;
-    let active = true;
-    const refreshQueueStatus = async () => {
-      try {
-        const data = await request(`/api/email/queue/${queueBatch.id}`);
-        if (active) setQueueBatch(data.batch);
-      } catch (error) {
-        if (active) onError(error.message);
-      }
-    };
-    const timer = window.setInterval(refreshQueueStatus, 2000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [queueBatch?.id, queueBatch?.status]);
 
   const selectedRecipients = useMemo(() => {
     const ids = new Set(recipientIds);
@@ -137,7 +111,6 @@ export default function ComposePage({ onMessage, onError }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds })
       });
-      setQueueBatch(result.batch);
       onMessage(result.batch.testMode ? `Campaign created with ${result.batch.batchCount || 1} batch(es). Test mode will simulate delivery; no real email will be sent.` : `Campaign added to the queue in ${result.batch.batchCount || 1} batch(es).`);
     } catch (error) { onError(error.message); }
     finally { setBusy(false); }
@@ -161,16 +134,6 @@ export default function ComposePage({ onMessage, onError }) {
       setScheduledEmails((current) => current.map((item) => item.id === id ? result.scheduled : item));
       onMessage("Scheduled email cancelled.");
     } catch (error) { onError(error.message); }
-  }
-  async function controlQueue(action) {
-    if (!queueBatch) return;
-    setQueueBusy(true); onError("");
-    try {
-      const result = await request(`/api/email/queue/${queueBatch.id}/${action}`, { method: "POST" });
-      setQueueBatch(result.batch);
-      onMessage(action === "pause" ? "Sending queue paused." : "Sending queue resumed.");
-    } catch (error) { onError(error.message); }
-    finally { setQueueBusy(false); }
   }
   async function loadDraft(id) {
     try {
@@ -240,18 +203,6 @@ export default function ComposePage({ onMessage, onError }) {
         <div><div className="eyebrow">MESSAGE WORKSPACE</div><h2>Compose an email</h2><p>Prepare personalized messages and save them for sending later.</p></div>
         <div className="toolbar-actions"><button className="secondary-button" onClick={resetComposer}>New message</button><button className="secondary-button" onClick={saveDraft} disabled={busy || (!subject.trim() && !body.trim())}>Save draft</button><button className="primary-button" onClick={sendEmails} disabled={busy || !subject.trim() || !body.trim() || !selectedRecipients.length}>{busy ? "Working..." : "Send individually"}</button></div>
       </section>
-
-      {queueBatch && <section className="panel queue-progress">
-        <div className="form-heading"><div><div className="eyebrow">SENDING QUEUE</div><h3>Campaign progress</h3><p>{queueBatch.testMode ? "Test mode · no real email is sent" : "SMTP delivery mode"}</p></div>
-          {["queued", "sending"].includes(queueBatch.status) && <button className="secondary-button" disabled={queueBusy} onClick={() => controlQueue("pause")}>Pause</button>}
-          {queueBatch.status === "paused" && <button className="primary-button" disabled={queueBusy} onClick={() => controlQueue("resume")}>Resume</button>}
-        </div>
-        <div className="queue-progress-meta"><strong>{queueBatch.completed || 0} / {queueBatch.total} processed</strong><span>{queueBatch.status.replaceAll("_", " ")}</span></div>
-        <div className="queue-progress-track"><span style={{ width: (((queueBatch.completed || 0) / Math.max(queueBatch.total, 1)) * 100) + "%" }} /></div>
-        <div className="campaign-batch-list"><div className="campaign-batch-heading"><strong>{queueBatch.batchCount || queueBatch.batchGroups?.length || 1} campaign batch(es)</strong><small>Up to {queueBatch.batchSize || 100} recipients per batch</small></div>{(queueBatch.batchGroups || []).map((group) => <div className="campaign-batch-row" key={group.number}><span><strong>Batch {group.number}</strong><small>Recipients {group.start}–{group.end}</small></span><span>{group.completed}/{group.total} processed</span><span className={"queue-status " + group.status}>{group.status.replaceAll("_", " ")}</span></div>)}</div>
-        <div className="queue-counts"><span>Queued: {queueBatch.queued || 0}</span><span>Sending: {queueBatch.sending || 0}</span><span>Sent: {queueBatch.sent || 0}</span><span>Failed: {queueBatch.failed || 0}</span></div>
-        <div className="queue-results">{queueBatch.items?.map((item) => <div className="queue-result-row" key={item.id}><span className={"queue-status " + item.status}>{item.status}</span><span>{item.recipientName || item.recipientEmail}</span><small>{item.error || item.recipientEmail}</small></div>)}</div>
-      </section>}
 
       {draftWarning && <div className="draft-recipient-warning" role="alert"><strong>Some saved selections are unavailable.</strong><span>{draftWarning}</span><button type="button" onClick={() => setDraftWarning("")} aria-label="Dismiss warning">×</button></div>}
 
