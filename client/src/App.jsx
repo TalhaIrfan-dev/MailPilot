@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import GroupsPage from "./GroupsPage.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const emptyForm = { name: "", email: "", organization: "", notes: "" };
@@ -176,7 +177,7 @@ export default function App() {
         <nav className="navigation" aria-label="Main navigation">
           <button className={`nav-link ${page === "dashboard" ? "active" : ""}`} onClick={() => setPage("dashboard")}><span>▦</span> Dashboard</button>
           <button className={`nav-link ${page === "recipients" ? "active" : ""}`} onClick={() => setPage("recipients")}><span>♙</span> Recipients</button>
-          <span className="nav-link disabled"><span>◫</span> Groups <small>SOON</small></span>
+          <button className={`nav-link ${page === "groups" ? "active" : ""}`} onClick={() => setPage("groups")}><span>◫</span> Groups</button>
           <span className="nav-link disabled"><span>✉</span> Compose <small>SOON</small></span>
           <span className="nav-link disabled"><span>⌁</span> Attachments <small>SOON</small></span>
           <span className="nav-link disabled"><span>◷</span> Email history <small>SOON</small></span>
@@ -189,7 +190,7 @@ export default function App() {
 
       <main className="main-content">
         <header className="topbar">
-          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : "Recipients"}</h1></div>
+          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : "Groups"}</h1></div>
           <div className="local-badge"><span /> Local workspace</div>
         </header>
 
@@ -214,7 +215,7 @@ export default function App() {
               <article className="setup-card"><div className="card-icon green">✓</div><div className="card-status">READY</div><h3>Excel import</h3><p>Upload a spreadsheet, map its columns, preview records, and import contacts.</p><button className="text-button" onClick={() => setPage("recipients")}>Open recipients →</button></article>
             </section>
           </>
-        ) : (
+        ) : page === "recipients" ? (
           <>
             <section className="recipients-toolbar">
               <div><div className="eyebrow">CONTACT DIRECTORY</div><h2>Manage your recipients</h2><p>Store and maintain the people you may email.</p></div>
@@ -257,6 +258,8 @@ export default function App() {
               </tbody></table></div>
             </section>
           </>
+        ) : (
+          <GroupsPage onMessage={setMessage} onError={setError} />
         )}
         <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
       </main>
