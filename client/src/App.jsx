@@ -1,0 +1,279 @@
+import { useEffect, useMemo, useState } from "react";
+import GroupsPage from "./GroupsPage.jsx";
+import ComposePage from "./ComposePage.jsx";
+import EmailHistoryPage from "./EmailHistoryPage.jsx";
+import SettingsPage from "./SettingsPage.jsx";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const emptyForm = { name: "", email: "", organization: "", notes: "" };
+
+async function apiRequest(path, options = {}) {
+  const response = await fetch(`${API_URL}${path}`, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Something went wrong.");
+  return data;
+}
+
+function guessColumn(columns, terms) {
+  return columns.find((column) => terms.includes(column.trim().toLowerCase())) || "";
+}
+
+export default function App() {
+  const [apiStatus, setApiStatus] = useState("checking");
+  const [theme, setTheme] = useState("light");
+  const [page, setPage] = useState("dashboard");
+  const [recipients, setRecipients] = useState([]);
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [importData, setImportData] = useState(null);
+  const [mapping, setMapping] = useState({ name: "", email: "", organization: "", notes: "" });
+  const [emailSummary, setEmailSummary] = useState({ total: 0, sent: 0, failed: 0, queued: 0, sending: 0 });
+
+  async function loadRecipients(term = search) {
+    const data = await apiRequest(`/api/recipients?search=${encodeURIComponent(term)}`);
+    setRecipients(data.recipients);
+  }
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([apiRequest("/api/health"), apiRequest("/api/recipients")])
+      .then(([, data]) => {
+        if (!active) return;
+        setApiStatus("online");
+        setRecipients(data.recipients);
+      })
+      .catch(() => { if (active) setApiStatus("offline"); });
+    Promise.all([apiRequest("/api/email/history"), apiRequest("/api/email/queue")]).then(([historyData, queueData]) => {
+      if (!active) return;
+      const history = historyData.history || [];
+      const batches = queueData.batches || [];
+      setEmailSummary({ total: history.length, sent: history.filter((item) => item.status === "sent").length, failed: history.filter((item) => item.status === "failed").length, queued: batches.reduce((sum, item) => sum + (item.queued || 0), 0), sending: batches.reduce((sum, item) => sum + (item.sending || 0), 0) });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (page === "recipients") loadRecipients(search).catch((e) => setError(e.message));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search, page]);
+
+  const stats = useMemo(() => ({
+    total: recipients.length,
+    organizations: new Set(recipients.map((item) => item.organization).filter(Boolean)).size
+  }), [recipients]);
+
+  function openNewRecipient() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setShowForm(true);
+    setError("");
+    setMessage("");
+  }
+
+  function openEditRecipient(recipient) {
+    setEditingId(recipient.id);
+    setForm({
+      name: recipient.name,
+      email: recipient.email,
+      organization: recipient.organization || "",
+      notes: recipient.notes || ""
+    });
+    setShowForm(true);
+    setError("");
+    setMessage("");
+  }
+
+  async function saveRecipient(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest(editingId ? `/api/recipients/${editingId}` : "/api/recipients", {
+        method: editingId ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form)
+      });
+      setShowForm(false);
+      setForm(emptyForm);
+      setEditingId(null);
+      await loadRecipients("");
+      setSearch("");
+      setMessage(editingId ? "Recipient updated." : "Recipient added.");
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteRecipient(id) {
+    if (!window.confirm("Delete this recipient?")) return;
+    setError("");
+    setMessage("");
+    try {
+      await apiRequest(`/api/recipients/${id}`, { method: "DELETE" });
+      await loadRecipients();
+      setMessage("Recipient deleted.");
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  async function previewImport(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    setImportData(null);
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const data = await apiRequest("/api/recipients/import/preview", { method: "POST", body });
+      setImportData(data);
+      setMapping({
+        name: guessColumn(data.columns, ["name", "full name", "recipient", "contact name"]),
+        email: guessColumn(data.columns, ["email", "email address", "e-mail"]),
+        organization: guessColumn(data.columns, ["organization", "company", "university", "institution"]),
+        notes: guessColumn(data.columns, ["notes", "note", "comments"])
+      });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+      event.target.value = "";
+    }
+  }
+
+  async function confirmImport() {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await apiRequest("/api/recipients/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rows: importData.rows, mapping })
+      });
+      setImportData(null);
+      await loadRecipients("");
+      setSearch("");
+      setPage("recipients");
+      setMessage(`Imported ${result.imported}; skipped ${result.duplicates} duplicates and ${result.invalid} invalid rows.`);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <a className="brand" href="#dashboard" onClick={() => setPage("dashboard")}><span className="brand-mark">M</span><span>MailPilot</span></a>
+        <div className="sidebar-label">WORKSPACE</div>
+        <nav className="navigation" aria-label="Main navigation">
+          <button className={`nav-link ${page === "dashboard" ? "active" : ""}`} onClick={() => setPage("dashboard")}><span>▦</span> Dashboard</button>
+          <button className={`nav-link ${page === "recipients" ? "active" : ""}`} onClick={() => setPage("recipients")}><span>♙</span> Recipients</button>
+          <button className={`nav-link ${page === "groups" ? "active" : ""}`} onClick={() => setPage("groups")}><span>◫</span> Groups</button>
+          <button className={`nav-link ${page === "compose" ? "active" : ""}`} onClick={() => setPage("compose")}><span>✉</span> Compose</button>
+          <span className="nav-link disabled"><span>⌁</span> Attachments <small>SOON</small></span>
+          <button className={`nav-link ${page === "history" ? "active" : ""}`} onClick={() => setPage("history")}><span>◷</span> Email history</button>
+          <button className={`nav-link ${page === "settings" ? "active" : ""}`} onClick={() => setPage("settings")}><span>⚙</span> Settings</button>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="api-indicator"><span className={`status-dot ${apiStatus}`} /> API {apiStatus}</div>
+          <button className="theme-button" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? "☾  Dark theme" : "☀  Light theme"}</button>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <div><div className="eyebrow">WORKSPACE</div><h1>{page === "dashboard" ? "Dashboard" : page === "recipients" ? "Recipients" : page === "groups" ? "Groups" : page === "history" ? "Email history" : page === "settings" ? "Settings" : page === "groups" ? "Groups" : "Compose"}</h1></div>
+          <div className="local-badge"><span /> Local workspace</div>
+        </header>
+
+        {error && <div className="alert error" role="alert">{error}<button onClick={() => setError("")}>×</button></div>}
+        {message && <div className="alert success" role="status">{message}<button onClick={() => setMessage("")}>×</button></div>}
+
+        {page === "dashboard" ? (
+          <>
+            <section className="welcome-panel">
+              <div className="welcome-copy">
+                <div className="welcome-kicker">YOUR EMAIL WORKSPACE</div>
+                <h2>Your emails, organized<br />and delivered.</h2>
+                <p>One place to organize recipients, prepare personalized messages, and manage your email workflow.</p>
+                <button className="primary-button" onClick={() => setPage("recipients")}>Manage recipients <span>→</span></button>
+              </div>
+              <div className="welcome-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="mail-illustration"><div className="mail-flap" /><div className="mail-line line-one" /><div className="mail-line line-two" /><div className="mail-line line-three" /><div className="mail-check">✓</div></div><span className="spark spark-one">✦</span><span className="spark spark-two">✧</span></div>
+            </section>
+            <section className="section-heading"><div><div className="eyebrow">YOUR DATA</div><h2>Workspace overview</h2></div><span className="phase-tag">Email workspace</span></section>
+            <section className="setup-grid">
+              <article className="setup-card"><div className="card-icon purple">♙</div><div className="card-status">LIVE</div><h3>Total recipients</h3><strong className="stat-number">{stats.total}</strong><p>Contacts saved in your local workspace.</p></article>
+              <article className="setup-card"><div className="card-icon orange">▤</div><div className="card-status">JSON</div><h3>Organizations</h3><strong className="stat-number">{stats.organizations}</strong><p>Unique organizations represented by your contacts.</p></article>
+              <article className="setup-card"><div className="card-icon green">✉</div><div className="card-status">DELIVERY</div><h3>Emails sent</h3><strong className="stat-number">{emailSummary.sent}</strong><p>{emailSummary.failed} failed · {emailSummary.queued + emailSummary.sending} currently pending or sending.</p><button className="text-button" onClick={() => setPage("history")}>View email history →</button></article>
+            </section>
+          </>
+        ) : page === "recipients" ? (
+          <>
+            <section className="recipients-toolbar">
+              <div><div className="eyebrow">CONTACT DIRECTORY</div><h2>Manage your recipients</h2><p>Store and maintain the people you may email.</p></div>
+              <div className="toolbar-actions">
+                <label className="secondary-button upload-button">＋ Import Excel<input type="file" accept=".xlsx,.xls,.csv" onChange={previewImport} disabled={busy} /></label>
+                <button className="primary-button" onClick={openNewRecipient}>＋ Add recipient</button>
+              </div>
+            </section>
+
+            {showForm && <form className="recipient-form panel" onSubmit={saveRecipient}>
+              <div className="form-heading"><h3>{editingId ? "Edit recipient" : "Add recipient"}</h3><button type="button" className="icon-button" onClick={() => setShowForm(false)}>×</button></div>
+              <div className="form-grid">
+                <label>Full name *<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Ayesha Khan" /></label>
+                <label>Email address *<input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@example.com" /></label>
+                <label>Organization<input value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} placeholder="Company or university" /></label>
+                <label>Notes<input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Optional notes" /></label>
+              </div>
+              <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy ? "Saving..." : "Save recipient"}</button></div>
+            </form>}
+
+            {importData && <section className="import-panel panel">
+              <div className="form-heading"><div><div className="eyebrow">IMPORT PREVIEW</div><h3>{importData.fileName}</h3><p>{importData.totalRows} rows found · showing first {Math.min(10, importData.totalRows)}</p></div><button className="icon-button" onClick={() => setImportData(null)}>×</button></div>
+              <div className="mapping-grid">
+                {[
+                  ["name", "Name column *", true],
+                  ["email", "Email column *", true],
+                  ["organization", "Organization column", false],
+                  ["notes", "Notes column", false]
+                ].map(([key, label, required]) => <label key={key}>{label}<select required={required} value={mapping[key]} onChange={(e) => setMapping({ ...mapping, [key]: e.target.value })}><option value="">Do not map</option>{importData.columns.map((column) => <option key={column} value={column}>{column}</option>)}</select></label>)}
+              </div>
+              <div className="table-wrap preview-table"><table><thead><tr>{importData.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{importData.preview.map((row, index) => <tr key={index}>{importData.columns.map((column) => <td key={column}>{String(row[column] ?? "")}</td>)}</tr>)}</tbody></table></div>
+              <div className="form-actions"><button className="secondary-button" onClick={() => setImportData(null)}>Cancel</button><button className="primary-button" disabled={busy || !mapping.name || !mapping.email} onClick={confirmImport}>{busy ? "Importing..." : `Import ${importData.totalRows} rows`}</button></div>
+            </section>}
+
+            <section className="directory-panel panel">
+              <div className="directory-heading"><div><h3>All recipients <span className="count-pill">{recipients.length}</span></h3><p>Search by name, email, organization, or notes.</p></div><input className="search-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search recipients..." /></div>
+              <div className="table-wrap"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>ORGANIZATION</th><th>NOTES</th><th>ACTIONS</th></tr></thead><tbody>
+                {recipients.map((recipient) => <tr key={recipient.id}><td><strong>{recipient.name}</strong></td><td>{recipient.email}</td><td>{recipient.organization || "—"}</td><td>{recipient.notes || "—"}</td><td><div className="row-actions"><button onClick={() => openEditRecipient(recipient)}>Edit</button><button className="delete-action" onClick={() => deleteRecipient(recipient.id)}>Delete</button></div></td></tr>)}
+                {!recipients.length && <tr><td colSpan="5" className="empty-state">No recipients found. Add a recipient or import an Excel file.</td></tr>}
+              </tbody></table></div>
+            </section>
+          </>
+        ) : (
+          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} />
+        )}
+        <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
+      </main>
+    </div>
+  );
+}
