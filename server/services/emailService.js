@@ -23,7 +23,7 @@ function createTransport() {
     auth: { user: env.smtpUser, pass: env.smtpPass }
   });
 }
-async function resolveMessage(input) {
+export async function resolveMessage(input) {
   let source = input;
   if (input.draftId) {
     const drafts = await readJson(dataFiles.drafts);
@@ -97,6 +97,34 @@ export async function sendIndividualEmails(input) {
     failed: results.filter((item) => item.status === "failed").length,
     results
   };
+}
+
+
+export async function sendQueuedMessage(batchId, recipient, subject, body, attachments) {
+  const testMode = env.emailTransport === "json";
+  const transport = createTransport();
+  const mail = {
+    from: { name: env.smtpFromName, address: testMode ? (env.smtpFromEmail || "test@mailpilot.local") : env.smtpFromEmail },
+    to: recipient.email,
+    subject: personalize(subject, recipient),
+    text: personalize(body, recipient),
+    attachments
+  };
+  const createdAt = new Date().toISOString();
+  try {
+    const info = await transport.sendMail(mail);
+    return {
+      id: randomUUID(), batchId, recipientId: recipient.id, recipientEmail: recipient.email,
+      recipientName: recipient.name, subject: mail.subject, status: "sent", testMode,
+      messageId: info.messageId || null, accepted: info.accepted || [], createdAt
+    };
+  } catch (error) {
+    return {
+      id: randomUUID(), batchId, recipientId: recipient.id, recipientEmail: recipient.email,
+      recipientName: recipient.name, subject: mail.subject, status: "failed", testMode,
+      error: error.message, createdAt
+    };
+  }
 }
 
 export async function getEmailHistory() { return readJson(dataFiles.emailHistory); }
