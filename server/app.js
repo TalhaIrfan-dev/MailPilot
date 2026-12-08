@@ -5,6 +5,7 @@ import { env } from "./config/env.js";
 import { initializeStorage } from "./services/jsonStore.js";
 import healthRoutes from "./routes/healthRoutes.js";
 import recipientRoutes from "./routes/recipientRoutes.js";
+import groupRoutes from "./routes/groupRoutes.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -22,6 +23,7 @@ app.get("/", (_request, response) => {
 
 app.use("/api/health", healthRoutes);
 app.use("/api/recipients", recipientRoutes);
+app.use("/api/groups", groupRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
