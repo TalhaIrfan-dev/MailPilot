@@ -73,15 +73,6 @@ export default function ComposePage({ onMessage, onError }) {
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
-  useEffect(() => {
-    if (!queueBatch?.id || !["queued", "sending", "paused"].includes(queueBatch.status)) return;
-    let active = true;
-    const refreshQueue = async () => { try { const data = await request(`/api/email/queue/${queueBatch.id}`); if (active) setQueueBatch(data.batch); } catch (error) { if (active) onError(error.message); } };
-    refreshQueue();
-    const timer = window.setInterval(refreshQueue, 1000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [queueBatch?.id, queueBatch?.status]);
-
   function resetComposer() {
     setDraftId(null); setDraftWarning(""); setTemplateId(""); setSubject(""); setBody("");
     setRecipientIds([]); setGroupIds([]); setAttachmentIds([]); setPreviewRecipientId("");
