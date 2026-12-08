@@ -95,9 +95,9 @@ export async function initializeEmailQueue() {
 }
 export async function createQueueBatch(input) {
   const resolved = await resolveMessage(input, { allowMoreRecipients: true });
-  return createQueueBatchFromResolved(resolved, input.delayMs, null);
+  return createQueueBatchFromResolved(resolved, input.delayMs, null, input.batchMode);
 }
-export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null) {
+export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null, batchMode = "automatic") {
   const preferences = await readJson(dataFiles.settings);
   const maximumBatchSize = Math.max(1, Math.min(100, Number(preferences.maximumBatchSize) || 100));
   if (sourceScheduleId) {
@@ -113,7 +113,7 @@ export async function createQueueBatchFromResolved(resolved, delayMs, sourceSche
   }));
   const batch = {
     id: batchId, sourceScheduleId, subject: resolved.subject, body: resolved.body, attachments,
-    total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: input.batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1, delayMs: Number.isFinite(Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
+    total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1, delayMs: Number.isFinite(Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
     status: "queued", testMode: env.emailTransport === "json",
     items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
