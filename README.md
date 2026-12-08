@@ -10,6 +10,7 @@ MailPilot is a local-first email management application for importing recipients
 - **Phase 2:** Recipient create, read, update, delete, search, and Excel/CSV import with preview, column mapping, validation, and duplicate detection.
 - **Phase 3:** Create, edit, and delete recipient groups; view group members; add and remove recipients without duplicating or deleting recipient records.
 - **Phase 4:** Compose personalized email content, reuse templates, preview merge fields, and save/manage drafts locally. SMTP sending is not part of this phase.
+- **Phase 5:** Upload, categorize, download, select, and delete local email attachments; attachment selections are saved with drafts.
 
 ## Technology stack
 
@@ -144,6 +145,29 @@ Composer API endpoints:
 | DELETE | `/api/composer/drafts/:id` | Delete a draft |
 
 **Sending is intentionally disabled in this phase.** SMTP configuration and individual email delivery will be implemented separately, with mock transport used for automated tests.
+
+## Attachment management
+
+The Compose workspace includes an attachment library. Upload files, assign a category, select one or more files for the current draft, download them, or delete them. Deleting an attachment also removes its ID from saved draft selections.
+
+- Storage location: `server/uploads/attachments/`
+- Metadata location: `server/data/attachments.json`
+- Maximum file size: 10 MB per file
+- Supported extensions: PDF, DOC, DOCX, XLS, XLSX, CSV, TXT, PNG, JPG, JPEG
+- Categories: CV/resume, transcript, certificate, motivation letter, and other
+- Stored filenames are generated UUIDs; the original filename is retained as metadata.
+- Uploaded documents are local and excluded from Git.
+
+Attachment API endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/attachments` | List attachment metadata |
+| POST | `/api/attachments` | Upload one file using multipart field `file` and optional `category` |
+| GET | `/api/attachments/:id/download` | Download an attachment |
+| DELETE | `/api/attachments/:id` | Delete a file and its metadata |
+
+Drafts store selected attachment IDs in `attachmentIds`. This phase prepares attachments for later sending; it does not send email.
 
 ## Local storage
 
