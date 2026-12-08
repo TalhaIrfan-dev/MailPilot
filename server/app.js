@@ -9,6 +9,7 @@ import groupRoutes from "./routes/groupRoutes.js";
 import composerRoutes from "./routes/composerRoutes.js";
 import attachmentRoutes from "./routes/attachmentRoutes.js";
 import emailRoutes from "./routes/emailRoutes.js";
+import settingsRoutes from "./routes/settingsRoutes.js";
 import { initializeEmailQueue } from "./services/emailQueueService.js";
 import { initializeEmailScheduler } from "./services/scheduledEmailService.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
@@ -32,6 +33,7 @@ app.use("/api/groups", groupRoutes);
 app.use("/api/composer", composerRoutes);
 app.use("/api/attachments", attachmentRoutes);
 app.use("/api/email", emailRoutes);
+app.use("/api/settings", settingsRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
