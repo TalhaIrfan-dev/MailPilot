@@ -210,3 +210,23 @@ td strong { font-size: 11px; }
 .template-save-form label { display:grid; flex:1; gap:7px; }
 @media(max-width:950px){.compose-layout{grid-template-columns:1fr}.compose-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.preview-panel{grid-row:span 2}}
 @media(max-width:620px){.compose-choice-list{grid-template-columns:1fr}.compose-side{display:block}.compose-bottom,.template-save-form{align-items:stretch;flex-direction:column}.compose-bottom>div{flex-wrap:wrap}.compose-bottom>div>*{flex:1}}
+
+/* Phase 5: attachment library */
+.attachment-manager { padding:15px; margin:17px 0; border:1px solid var(--line); border-radius:9px; background:var(--page); }
+.attachment-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.attachment-heading > div { display:grid; gap:4px; }
+.attachment-heading strong { color:var(--text); font:700 12px Manrope,sans-serif; }
+.attachment-heading small { color:var(--muted); font-size:10px; }
+.attachment-upload-row { display:flex; gap:8px; margin:13px 0 8px; }
+.attachment-upload-row select { min-width:0; flex:1; padding:9px; border:1px solid var(--line); border-radius:7px; background:var(--surface); color:var(--text); font:11px 'DM Sans',sans-serif; }
+.attachment-upload-button { position:relative; overflow:hidden; display:inline-flex; align-items:center; justify-content:center; }
+.attachment-upload-button input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.attachment-list { margin-top:12px; }
+.attachment-row { display:flex; align-items:center; gap:9px; padding:10px 0; border-top:1px solid var(--line); }
+.attachment-row > input { accent-color:#6558d3; }
+.attachment-file-icon { display:grid; place-items:center; width:27px; height:27px; flex:0 0 27px; border-radius:7px; background:#f0efff; color:#6558d3; }
+.attachment-file-info { display:grid; gap:3px; flex:1; min-width:0; }
+.attachment-file-info strong { color:var(--text); font-size:10px; overflow-wrap:anywhere; }
+.attachment-file-info small { color:var(--muted); font-size:9px; }
+.attachment-download { color:#6558d3; font-size:9px; font-weight:700; white-space:nowrap; }
+@media(max-width:520px){.attachment-upload-row{flex-direction:column}.attachment-row{flex-wrap:wrap}.attachment-file-info{min-width:calc(100% - 60px)}}
