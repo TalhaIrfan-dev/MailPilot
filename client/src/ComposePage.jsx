@@ -35,6 +35,9 @@ export default function ComposePage({ onMessage, onError }) {
   const [previewRecipientId, setPreviewRecipientId] = useState("");
   const [queueBatch, setQueueBatch] = useState(null);
   const [queueBusy, setQueueBusy] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduledEmails, setScheduledEmails] = useState([]);
+  const [scheduleBusy, setScheduleBusy] = useState(false);
 
   async function refreshLists() {
     const [r, g, t, d, a] = await Promise.all([
@@ -55,6 +58,14 @@ export default function ComposePage({ onMessage, onError }) {
     return recipients.filter((recipient) => ids.has(recipient.id));
   }, [recipients, groups, recipientIds, groupIds]);
   const previewRecipient = recipients.find((item) => item.id === previewRecipientId) || selectedRecipients[0] || null;
+
+  useEffect(() => {
+    let active = true;
+    const refreshScheduled = async () => { try { const data = await request("/api/email/scheduled"); if (active) setScheduledEmails(data.scheduled || []); } catch (error) { if (active) onError(error.message); } };
+    refreshScheduled();
+    const timer = window.setInterval(refreshScheduled, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     if (!queueBatch?.id || !["queued", "sending", "paused"].includes(queueBatch.status)) return;
@@ -98,6 +109,26 @@ export default function ComposePage({ onMessage, onError }) {
       onMessage(result.batch.testMode ? "Queue created. Test mode will simulate delivery; no real email will be sent." : "Email batch added to the sending queue.");
     } catch (error) { onError(error.message); }
     finally { setBusy(false); }
+  }
+  async function scheduleEmail() {
+    if (!selectedRecipients.length) { onError("Select at least one recipient or group before scheduling."); return; }
+    if (!subject.trim() || !body.trim()) { onError("Enter an email subject and message before scheduling."); return; }
+    if (!scheduledAt || new Date(scheduledAt).getTime() <= Date.now()) { onError("Choose a future date and time."); return; }
+    setScheduleBusy(true); onError("");
+    try {
+      const result = await request("/api/email/schedule", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds, scheduledAt: new Date(scheduledAt).toISOString() }) });
+      setScheduledEmails((current) => [result.scheduled, ...current]);
+      setScheduledAt("");
+      onMessage("Email scheduled successfully.");
+    } catch (error) { onError(error.message); }
+    finally { setScheduleBusy(false); }
+  }
+  async function cancelSchedule(id) {
+    try {
+      const result = await request("/api/email/scheduled/" + id, { method: "DELETE" });
+      setScheduledEmails((current) => current.map((item) => item.id === id ? result.scheduled : item));
+      onMessage("Scheduled email cancelled.");
+    } catch (error) { onError(error.message); }
   }
   async function controlQueue(action) {
     if (!queueBatch) return;
@@ -189,6 +220,7 @@ export default function ComposePage({ onMessage, onError }) {
           </div>
           <div className="compose-field"><label htmlFor="compose-subject">Subject</label><input id="compose-subject" value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="Enter email subject"/></div>
           <div className="compose-field"><label htmlFor="compose-body">Message</label><textarea id="compose-body" rows="11" value={body} onChange={(event) => setBody(event.target.value)} placeholder={"Dear {{name}},\n\nWrite your message here..."} /></div>
+          <div className="schedule-composer-row"><label htmlFor="schedule-date">Schedule date and time</label><input id="schedule-date" type="datetime-local" value={scheduledAt} min={new Date(Date.now() + 60000).toISOString().slice(0,16)} onChange={(event) => setScheduledAt(event.target.value)} /><button type="button" className="secondary-button" onClick={scheduleEmail} disabled={scheduleBusy || !scheduledAt || !selectedRecipients.length || !subject.trim() || !body.trim()}>{scheduleBusy ? "Scheduling..." : "Schedule email"}</button></div>
           <div className="compose-token-note"><strong>Personalization fields</strong><span>{"{{name}}"} · {"{{email}}"} · {"{{organization}}"}</span><small>These placeholders are kept in the draft and replaced for each recipient during a later sending phase.</small></div>
           <section className="attachment-manager">
             <div className="attachment-heading"><div><strong>Attachments</strong><small>Upload documents and select files to include with this draft.</small></div><span className="count-pill">{attachmentIds.length} selected</span></div>
@@ -219,6 +251,10 @@ export default function ComposePage({ onMessage, onError }) {
             {selectedRecipients.length > 1 && <label className="preview-select">Preview recipient<select value={previewRecipient?.id || ""} onChange={(event) => setPreviewRecipientId(event.target.value)}>{selectedRecipients.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
             <div className="email-preview"><div><small>TO</small><span>{previewRecipient?.email || "recipient@example.com"}</span></div><div><small>SUBJECT</small><strong>{previewText(subject, previewRecipient) || "Your subject will appear here"}</strong></div><p>{previewText(body, previewRecipient) || "Your message preview will appear here."}</p></div>
             {!selectedRecipients.length && <small className="muted-note">Select recipients or a group to preview personalization.</small>}
+          </section>
+          <section className="panel saved-items-panel"><div className="form-heading"><div><h3>Scheduled emails</h3><p>{scheduledEmails.filter((item) => item.status === "scheduled").length} upcoming</p></div></div>
+            {scheduledEmails.map((item) => <div className="saved-item" key={item.id}><div><strong>{item.subject}</strong><small>{new Date(item.scheduledAt).toLocaleString()} · {item.recipients.length} recipients · {item.status}</small></div>{item.status === "scheduled" && <button className="delete-action" onClick={() => cancelSchedule(item.id)}>Cancel</button>}</div>)}
+            {!scheduledEmails.length && <div className="empty-state">No scheduled emails yet.</div>}
           </section>
           <section className="panel saved-items-panel"><div className="form-heading"><div><h3>Saved drafts</h3><p>{drafts.length} saved</p></div></div>
             {drafts.map((draft) => <div className="saved-item" key={draft.id}><button onClick={() => loadDraft(draft.id)}><strong>{draft.subject || "Untitled draft"}</strong><small>{new Date(draft.updatedAt).toLocaleString()}</small></button><button className="delete-action" onClick={() => removeDraft(draft.id)}>Delete</button></div>)}
