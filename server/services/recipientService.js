@@ -24,7 +24,7 @@ export async function listRecipients(search = "", filters = {}) {
   return recipients.filter((recipient) => {
     const matchesSearch = !term || [recipient.name, recipient.email, recipient.backupEmail, recipient.organization, recipient.category, recipient.notes]
       .some((value) => String(value || "").toLowerCase().includes(term));
-    const outreach = recipient.totalEmailsSent > 0 ? "contacted" : "never_contacted";
+    const outreach = recipient.totalEmailsSent > 0 ? "contacted" : recipient.lastEmailStatus === "failed" ? "failed" : "never_contacted";
     const matchesOutreach = !filters.outreach || filters.outreach === "all" || filters.outreach === outreach;
     const matchesImport = !filters.importStatus || filters.importStatus === "all" ||
       (filters.importStatus === "new" ? Boolean(recipient.firstImportId) && (recipient.importCount || 0) === 1 : !recipient.firstImportId || (recipient.importCount || 0) > 1);
@@ -40,7 +40,7 @@ export async function createRecipient(input) {
     if (recipients.some((item) => normalizeEmail(item.email) === validation.recipient.email)) {
       const error = new Error("A recipient with this email address already exists."); error.statusCode = 409; throw error;
     }
-    recipients.push({ id: randomUUID(), ...validation.recipient, firstImportedAt: now, lastImportedAt: now, importCount: 0, firstContactedAt: null, lastContactedAt: null, totalEmailsSent: 0, createdAt: now, updatedAt: now });
+    recipients.push({ id: randomUUID(), ...validation.recipient, firstImportedAt: now, lastImportedAt: now, importCount: 0, firstImportedAt: null, lastImportedAt: null, firstContactedAt: null, lastContactedAt: null, lastEmailStatus: null, lastEmailAttemptAt: null, lastEmailError: null, totalEmailsSent: 0, createdAt: now, updatedAt: now });
     return recipients;
   }).then((recipients) => recipients[recipients.length - 1]);
 }
@@ -148,11 +148,21 @@ export async function importRecipients(rows, options = {}) {
 }
 
 export async function recordRecipientOutreach(emailResult) {
-  if (!emailResult || emailResult.status !== "sent" || emailResult.testMode || !emailResult.recipientId) return;
-  const sentAt = emailResult.createdAt || new Date().toISOString();
+  if (!emailResult || emailResult.testMode || !emailResult.recipientId) return;
+  const attemptedAt = emailResult.createdAt || new Date().toISOString();
   await updateJson(dataFiles.recipients, (recipients) => recipients.map((recipient) => {
     if (recipient.id !== emailResult.recipientId) return recipient;
-    return { ...recipient, firstContactedAt: recipient.firstContactedAt || sentAt, lastContactedAt: sentAt, totalEmailsSent: (Number(recipient.totalEmailsSent) || 0) + 1, updatedAt: sentAt };
+    const sent = emailResult.status === "sent";
+    return {
+      ...recipient,
+      firstContactedAt: sent ? (recipient.firstContactedAt || attemptedAt) : recipient.firstContactedAt || null,
+      lastContactedAt: sent ? attemptedAt : recipient.lastContactedAt || null,
+      totalEmailsSent: (Number(recipient.totalEmailsSent) || 0) + (sent ? 1 : 0),
+      lastEmailStatus: emailResult.status,
+      lastEmailAttemptAt: attemptedAt,
+      lastEmailError: sent ? null : (emailResult.error || "Email sending failed."),
+      updatedAt: attemptedAt
+    };
   }));
 }
 
