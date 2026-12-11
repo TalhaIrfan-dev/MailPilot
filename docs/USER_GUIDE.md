@@ -265,7 +265,7 @@ The group contains the matching contacts from that import only.
 
 ### Create a smart group later
 
-On the Groups page, choose **New recipients from an import** or **Existing recipients from an import**, then select the source import. The group is a snapshot of the classification from that import. Custom groups continue to work as before.
+On the Groups page, choose **All new recipients (entire directory)** or **All existing recipients (entire directory)**. MailPilot selects every contact in the current directory matching that classification, regardless of which import introduced the contact. The group stores a snapshot of those matching contacts at creation time; later imports do not automatically change its membership. Custom groups continue to work as before.
 
 ### Import and outreach status
 
