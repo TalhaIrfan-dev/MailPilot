@@ -430,10 +430,12 @@ If you find a bug, record the steps to reproduce it and include the relevant err
 
 ## Smart Contact Registry Data
 
-The contact registry remains JSON-backed. On startup, MailPilot creates an imports.json file when it does not already exist; existing contact, group, campaign, and email-history files are retained.
+The contact registry remains JSON-backed. On startup, MailPilot creates `imports.json` when it does not already exist and backfills missing outreach metadata from preserved email history. Existing contact, group, campaign, and email-history files are retained.
 
-Primary email addresses are trimmed and lowercased for matching. New import records store first/last import timestamps, import counts, and import IDs. Existing manually created contacts are treated as existing when they first appear in an Excel import.
+Primary email addresses are trimmed and lowercased for matching. Imported contacts store first/last import timestamps, import counts, and first/last import IDs. A contact first introduced by an import has an import count of one; each later import of that address increments the count and classifies it as existing for that import. Contacts created manually have no import ID and are treated as existing when viewed in the directory or when they later appear in an import.
 
-SMTP outreach metadata is maintained on contact records. Only real SMTP attempts update that metadata; JSON transport simulations are intentionally excluded. Import records and campaign/email history are retained when contacts are deleted in bulk, while group membership is cleared to avoid stale contact IDs.
+Import records store the source filename, timestamp, new/existing/duplicate/invalid counts, and contact IDs classified during that specific import. Groups created from an import or from directory-wide smart-group options save a snapshot of member contact IDs; membership is not dynamically recalculated after later imports.
 
-Back up the server/data directory before bulk deletion or manual JSON edits.
+SMTP outreach metadata is maintained on contact records. Only real SMTP attempts update that metadata; JSON transport simulations are intentionally excluded. Delete All Contacts removes the directory entries and clears existing group membership while retaining group records, import records, and campaign/email history. A future import after bulk deletion starts against an empty directory and classifies those addresses as new again.
+
+Back up the `server/data/` directory before bulk deletion or manual JSON edits.
