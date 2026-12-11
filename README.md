@@ -439,3 +439,18 @@ MailPilot is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for d
 </a>
 
 </div>
+
+
+## Smart Contact Management
+
+MailPilot compares normalized email addresses against its central contact registry during every Excel/CSV import. The import result separates new contacts, existing contacts, duplicate rows, and invalid rows. Existing contacts are updated with non-empty imported details without resetting their import or outreach history.
+
+- New contacts are those first introduced by an import; contacts already in the directory (including manually added contacts) are classified as existing.
+- Import history records the source filename, date, counts, and contact IDs for each import.
+- Optionally create a group during import containing all contacts, only new contacts, or only existing contacts from that file.
+- The Groups page can create a new-recipient or existing-recipient group from a selected import.
+- Contact filters separate import status from outreach status.
+- Outreach history is updated from real SMTP attempts. Simulated JSON/test-mode sends do not count as contacted.
+- Delete All Contacts removes directory entries and clears group membership while preserving campaign/email history and import records.
+
+Email addresses are trimmed and lowercased before matching. The primary email is the unique contact identifier; backup email addresses are not used for deduplication.
