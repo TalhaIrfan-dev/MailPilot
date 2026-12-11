@@ -23,7 +23,7 @@ const defaultData = {
     sendingDelayMin: 30,
     sendingDelayMax: 120,
     sendingDelayUnit: "seconds",
-    maximumBatchSize: 100,
+    maximumBatchSize: 50,
     maximumAttachmentSizeMb: 10,
     theme: "system"
   }
