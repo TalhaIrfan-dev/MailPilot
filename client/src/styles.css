@@ -336,3 +336,24 @@ td strong { font-size: 11px; }
 
 /* Fixed and randomized sending delay settings */
 .settings-delay-group{display:grid;gap:12px;align-content:start}.settings-delay-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.settings-delay-group>small{color:var(--muted);font-size:10px;font-weight:400;line-height:1.5}@media(max-width:620px){.settings-delay-range{grid-template-columns:1fr}}
+
+
+/* Smart contact management and import tracking */
+.import-group-options{display:grid;gap:12px;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--page)}
+.import-group-toggle{display:flex;align-items:center;gap:9px;color:var(--text);font-size:11px;font-weight:700;cursor:pointer}
+.import-group-toggle input{accent-color:#6558d3}
+.import-group-fields{margin-top:2px}
+.recipient-status-filters{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}
+.recipient-status-filters label{display:grid;gap:6px;color:var(--muted);font-size:10px;font-weight:700}
+.recipient-status-filters select{min-width:190px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:11px 'DM Sans',sans-serif}
+.contact-state{display:inline-flex;padding:4px 8px;border-radius:20px;background:var(--page);font-size:9px;font-weight:700;white-space:nowrap}
+.contact-state.new{color:#27966c;background:#27966c12}.contact-state.existing{color:#6558d3;background:#6558d312}
+.contact-state.contacted{color:#27966c;background:#27966c12}.contact-state.never{color:var(--muted)}
+.contact-state.failed{color:#d35d67;background:#d35d6712}
+.import-history-panel{margin-top:15px;padding:18px}
+.import-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:10px}
+.import-history-row>span:first-child{display:grid;gap:4px;min-width:0}
+.import-history-row strong{overflow-wrap:anywhere;color:var(--text)}
+.import-history-row small{color:var(--muted)}
+.import-history-counts{display:flex;flex-wrap:wrap;gap:9px;color:var(--muted)}
+@media(max-width:620px){.recipient-status-filters label,.recipient-status-filters select{width:100%}.import-history-row{align-items:flex-start;flex-direction:column}}
