@@ -238,3 +238,41 @@ Back up these folders privately. Do not commit them, publish them, or share them
 - [ ] Check Campaigns and Email history for results.
 
 For installation errors, SMTP troubleshooting, and environment variables, see [SETUP_AND_USER_GUIDE.md](SETUP_AND_USER_GUIDE.md).
+
+
+## Smart Contact Import and Outreach Tracking
+
+When you import an Excel or CSV file, MailPilot compares each normalized primary email address with the contacts already saved in the directory.
+
+### Import classifications
+
+- **New:** The email address was not in MailPilot before this import.
+- **Existing:** The email address was already in the directory, including contacts added manually or by an earlier import.
+- **Duplicate row:** The same email appears more than once in the current file after normalization.
+- **Invalid:** The row does not pass the contact validation rules.
+
+Existing contacts are updated only with non-empty imported values. Their first-import and outreach metadata are retained.
+
+### Create a group during import
+
+In the import preview, enable **Also create a group from this import**, enter a unique group name, and choose one membership scope:
+
+- All contacts from this file.
+- Only new recipients.
+- Only existing recipients.
+
+The group contains the matching contacts from that import only.
+
+### Create a smart group later
+
+On the Groups page, choose **New recipients from an import** or **Existing recipients from an import**, then select the source import. The group is a snapshot of the classification from that import. Custom groups continue to work as before.
+
+### Import and outreach status
+
+The Contacts table distinguishes import status from outreach status. A contact may be existing but never contacted. Importing a contact does not mark it as contacted.
+
+Real SMTP send attempts update outreach metadata. A successful SMTP send increments the sent count; a failed SMTP attempt is recorded separately. JSON test-mode simulations do not count as real outreach.
+
+### Delete all contacts
+
+Use **Delete All Contacts** on the Recipients page to clear the directory. MailPilot asks for confirmation and reports the number of removed contacts. Existing groups are retained but emptied. Campaign/email history and import history are preserved. This action cannot be undone; export or back up your local data before confirming.
