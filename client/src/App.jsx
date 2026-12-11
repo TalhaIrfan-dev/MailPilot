@@ -194,6 +194,7 @@ export default function App() {
       setOutreachFilter("all");
       const groupNotice = result.groupCreated ? ` Group "${result.groupName}" created with ${result.groupRecipientCount} contacts.` : "";
       await loadRecipients("");
+      await loadImportHistory();
       setSearch("");
       setPage("recipients");
       setMessage(`Added ${result.newCount} new contacts; matched ${result.existingCount} existing contacts; skipped ${result.duplicates} duplicate rows and ${result.invalid} invalid rows.${groupNotice}`);
