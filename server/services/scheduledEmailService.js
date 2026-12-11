@@ -4,6 +4,7 @@ import { dataFiles } from "../config/paths.js";
 import { readJson, updateJson } from "./jsonStore.js";
 import { resolveMessage } from "./emailService.js";
 import { createQueueBatchFromResolved } from "./emailQueueService.js";
+import { getSettings, resolveSendingDelay } from "./settingsService.js";
 
 let timer = null;
 let checking = false;
@@ -15,13 +16,14 @@ export async function createScheduledEmail(input) {
   if (!input.scheduledAt || Number.isNaN(scheduledAt.getTime())) fail("Choose a valid scheduled date and time.");
   if (scheduledAt.getTime() <= Date.now() + 5000) fail("Scheduled time must be at least 5 seconds in the future.");
   const resolved = await resolveMessage(input, { allowMoreRecipients: true });
+  const delayConfig = resolveSendingDelay(await getSettings());
   const job = {
     id: randomUUID(), subject: resolved.subject, body: resolved.body,
     recipients: resolved.selected.map((recipient) => ({
       id: recipient.id, name: recipient.name, email: recipient.email,
       organization: recipient.organization || ""
     })),
-    attachments: resolved.attachments, scheduledAt: scheduledAt.toISOString(),
+    attachments: resolved.attachments, delayConfig, scheduledAt: scheduledAt.toISOString(),
     status: "scheduled", queueBatchId: null, createdAt: timestamp(), updatedAt: timestamp()
   };
   await updateJson(dataFiles.scheduledEmails, (items) => [job, ...items]);
@@ -66,7 +68,7 @@ async function processDueJobs() {
         subject: current.subject, body: current.body,
         selected: current.recipients, attachments: current.attachments
       };
-      const batch = await createQueueBatchFromResolved(resolved, undefined, current.id);
+      const batch = await createQueueBatchFromResolved(resolved, undefined, current.id, "automatic", current.delayConfig || null);
       await updateJson(dataFiles.scheduledEmails, (items) => items.map((item) =>
         item.id === current.id
           ? { ...item, status: "queued", queueBatchId: batch.id, queuedAt: timestamp(), updatedAt: timestamp() }
