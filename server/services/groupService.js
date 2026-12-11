@@ -23,15 +23,14 @@ export async function createGroup(input) {
   let sourceImportId = null;
   let sourceType = "custom";
   if (["new", "existing"].includes(input.smartType)) {
-    const [imports, recipients] = await Promise.all([readJson(dataFiles.imports), readJson(dataFiles.recipients)]);
-    const latest = input.importId ? imports.find((item) => item.id === input.importId) : imports[0];
-    if (!latest) fail("Import a contact file before creating a new/existing recipient group.", 409);
-    sourceImportId = latest.id;
+    const recipients = await readJson(dataFiles.recipients);
+    recipientIds = recipients
+      .filter((recipient) => input.smartType === "new"
+        ? Boolean(recipient.firstImportId) && Number(recipient.importCount || 0) === 1
+        : !recipient.firstImportId || Number(recipient.importCount || 0) > 1)
+      .map((recipient) => recipient.id);
+    if (!recipientIds.length) fail("There are no " + input.smartType + " recipients in the contact directory.", 409);
     sourceType = input.smartType;
-    const requestedIds = input.smartType === "new" ? latest.newRecipientIds || [] : latest.existingRecipientIds || [];
-    const currentIds = new Set(recipients.map((recipient) => recipient.id));
-    recipientIds = requestedIds.filter((id) => currentIds.has(id));
-    if (!recipientIds.length) fail("No " + input.smartType + " recipients from that import remain in the contact directory.", 409);
   }
   const now = new Date().toISOString();
   return updateJson(dataFiles.groups, (groups) => {
