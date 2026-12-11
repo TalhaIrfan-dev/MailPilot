@@ -19,7 +19,11 @@ const defaultData = {
     senderName: "MailPilot",
     signature: "",
     sendingDelayMs: 1000,
-    maximumBatchSize: 50,
+    sendingDelayMode: "fixed",
+    sendingDelayMin: 30,
+    sendingDelayMax: 120,
+    sendingDelayUnit: "seconds",
+    maximumBatchSize: 100,
     maximumAttachmentSizeMb: 10,
     theme: "system"
   }
