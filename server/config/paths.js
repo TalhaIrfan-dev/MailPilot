@@ -9,6 +9,7 @@ export const uploadsDirectory = path.join(serverDirectory, "uploads");
 export const dataFiles = {
   recipients: "recipients.json",
   groups: "groups.json",
+  imports: "imports.json",
   templates: "templates.json",
   drafts: "drafts.json",
   emailHistory: "email-history.json",
