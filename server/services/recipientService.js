@@ -81,6 +81,17 @@ export async function removeAllRecipients() {
 }
 
 export async function importRecipients(rows, options = {}) {
+  const groupName = String(options.groupName || "").trim();
+  if (options.createGroup) {
+    if (!groupName) { const error = new Error("Enter a name for the import group."); error.statusCode = 400; throw error; }
+    const groups = await readJson(dataFiles.groups);
+    if (groups.some((group) => group.name.toLowerCase() === groupName.toLowerCase())) {
+      const error = new Error("A group with this name already exists."); error.statusCode = 409; throw error;
+    }
+    if (!["all", "new", "existing"].includes(options.groupScope || "all")) {
+      const error = new Error("Choose valid group membership."); error.statusCode = 400; throw error;
+    }
+  }
   const now = new Date().toISOString();
   const importId = randomUUID();
   const result = { importId, imported: 0, newCount: 0, existingCount: 0, duplicates: 0, invalid: 0, updated: 0, newRecipientIds: [], existingRecipientIds: [], recipients: [] };
@@ -131,15 +142,11 @@ export async function importRecipients(rows, options = {}) {
     const scope = options.groupScope || "all";
     const memberIds = scope === "new" ? result.newRecipientIds : scope === "existing" ? result.existingRecipientIds : importRecord.recipientIds;
     await updateJson(dataFiles.groups, (groups) => {
-      const name = String(options.groupName).trim();
-      if (groups.some((group) => group.name.toLowerCase() === name.toLowerCase())) {
-        const error = new Error("A group with this name already exists."); error.statusCode = 409; throw error;
-      }
-      groups.push({ id: randomUUID(), name, description: `Created from import: ${importRecord.fileName}`, recipientIds: memberIds, sourceImportId: importId, sourceType: "import", createdAt: now, updatedAt: now });
+      groups.push({ id: randomUUID(), name: groupName, description: `Created from import: ${importRecord.fileName}`, recipientIds: memberIds, sourceImportId: importId, sourceType: "import", createdAt: now, updatedAt: now });
       return groups;
     });
     result.groupCreated = true;
-    result.groupName = String(options.groupName).trim();
+    result.groupName = groupName;
     result.groupRecipientCount = memberIds.length;
   } else result.groupCreated = false;
 
