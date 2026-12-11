@@ -244,15 +244,25 @@ To import a spreadsheet:
 
 The import preview displays up to the first ten rows. The upload is processed in memory; the original spreadsheet is not retained as an uploaded file. Name and primary email are the essential contact fields. Backup Email is stored as an alternate contact detail; the current sending workflow uses the primary Email field. Category is an optional label for classifying contacts.
 
+MailPilot compares trimmed, lowercased primary email addresses with the central contact directory. The import summary distinguishes **new** contacts (added for the first time), **existing** contacts (already in the directory), duplicate rows within the current file, and invalid rows. Re-importing a known address updates its non-empty imported details and increments its import count without resetting its contact or outreach history. Manually added contacts are classified as existing when they later appear in an import. Backup Email is not used for matching.
+
+Before confirming an import, you can optionally enable **Also create a group from this import**. Enter a unique group name and choose **All contacts from this file**, **Only new recipients**, or **Only existing recipients**. MailPilot creates the group from the selected valid contacts after the import. Import history is available on the Recipients page and records the filename, date, counts, and contact IDs.
+
 ### Step 2 — Create recipient groups
 
-1. Open **Groups**.
-2. Create a group and give it a clear name, such as `Computer Science Departments`.
-3. Add existing recipients to the group.
-4. Save the group.
-5. Open the group later to review or change its members.
+Open **Groups** and create a group with a unique name. Choose one of these membership options:
 
-A recipient can belong to more than one group. Deleting a group does not delete its recipients.
+- **Custom group (add members later):** create an empty group and add or remove recipients manually.
+- **All new recipients (entire directory):** include every contact currently imported exactly once.
+- **All existing recipients (entire directory):** include manually added contacts and contacts imported more than once.
+- **New recipients from a specific import:** select an import and include the contacts classified as new in that file.
+- **Existing recipients from a specific import:** select an import and include the contacts classified as existing in that file.
+
+The Source import selector is shown only for import-specific options. Directory-wide options collect matching contacts across the complete current directory.
+
+Smart groups store a snapshot of matching contact IDs when created. A later import does not automatically update the membership of an existing smart group. You can edit group membership afterward. A recipient can belong to more than one group. Deleting a group does not delete its recipients.
+
+You can alternatively create an import-specific group during spreadsheet import by enabling **Also create a group from this import**, entering a unique group name, and selecting all, new-only, or existing-only contacts.
 
 ### Step 3 — Compose an email
 
@@ -416,3 +426,16 @@ Before sending a real batch:
 ---
 
 If you find a bug, record the steps to reproduce it and include the relevant error message, but never include passwords, app passwords, private contact lists, or personal documents.
+
+
+## Smart Contact Registry Data
+
+The contact registry remains JSON-backed. On startup, MailPilot creates `imports.json` when it does not already exist and backfills missing outreach metadata from preserved email history. Existing contact, group, campaign, and email-history files are retained.
+
+Primary email addresses are trimmed and lowercased for matching. Imported contacts store first/last import timestamps, import counts, and first/last import IDs. A contact first introduced by an import has an import count of one; each later import of that address increments the count and classifies it as existing for that import. Contacts created manually have no import ID and are treated as existing when viewed in the directory or when they later appear in an import.
+
+Import records store the source filename, timestamp, new/existing/duplicate/invalid counts, and contact IDs classified during that specific import. Groups created from an import or from directory-wide smart-group options save a snapshot of member contact IDs; membership is not dynamically recalculated after later imports.
+
+SMTP outreach metadata is maintained on contact records. Only real SMTP attempts update that metadata; JSON transport simulations are intentionally excluded. Delete All Contacts removes the directory entries and clears existing group membership while retaining group records, import records, and campaign/email history. A future import after bulk deletion starts against an empty directory and classifies those addresses as new again.
+
+Back up the `server/data/` directory before bulk deletion or manual JSON edits.

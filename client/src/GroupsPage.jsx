@@ -12,9 +12,10 @@ async function request(path, options = {}) {
 export default function GroupsPage({ onMessage, onError }) {
   const [groups, setGroups] = useState([]);
   const [recipients, setRecipients] = useState([]);
+  const [imports, setImports] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [form, setForm] = useState({ name: "", description: "" });
+  const [form, setForm] = useState({ name: "", description: "", smartType: "custom", importId: "" });
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,10 +35,11 @@ export default function GroupsPage({ onMessage, onError }) {
   }
 
   useEffect(() => {
-    Promise.all([request("/api/groups"), request("/api/recipients")])
-      .then(([groupData, recipientData]) => {
+    Promise.all([request("/api/groups"), request("/api/recipients"), request("/api/groups/imports/options")])
+      .then(([groupData, recipientData, importData]) => {
         setGroups(groupData.groups);
         setRecipients(recipientData.recipients);
+        setImports(importData.imports || []);
       })
       .catch((error) => onError(error.message));
   }, []);
@@ -49,14 +51,14 @@ export default function GroupsPage({ onMessage, onError }) {
 
   function startCreate() {
     setEditingId(null);
-    setForm({ name: "", description: "" });
+    setForm({ name: "", description: "", smartType: "custom", importId: imports[0]?.id || "" });
     setShowForm(true);
     onError("");
   }
 
   function startEdit(group) {
     setEditingId(group.id);
-    setForm({ name: group.name, description: group.description || "" });
+    setForm({ name: group.name, description: group.description || "", smartType: "custom", importId: "" });
     setShowForm(true);
     onError("");
   }
@@ -72,7 +74,7 @@ export default function GroupsPage({ onMessage, onError }) {
         body: JSON.stringify(form)
       });
       setShowForm(false);
-      setForm({ name: "", description: "" });
+      setForm({ name: "", description: "", smartType: "custom" });
       await refreshGroups();
       onMessage(editingId ? "Group updated." : "Group created.");
       setEditingId(null);
@@ -149,6 +151,8 @@ export default function GroupsPage({ onMessage, onError }) {
         <div className="form-grid">
           <label>Group name *<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Erasmus Universities" /></label>
           <label>Description<input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Optional description" /></label>
+          {!editingId && <label>Group membership<select value={form.smartType} onChange={(event) => setForm({ ...form, smartType: event.target.value })}><option value="custom">Custom group (add members later)</option><option value="new">All new recipients (entire directory)</option><option value="existing">All existing recipients (entire directory)</option><option value="import-new">New recipients from a specific import</option><option value="import-existing">Existing recipients from a specific import</option></select><small>Choose directory-wide membership or limit the group to a single import.</small></label>}
+          {!editingId && form.smartType.startsWith("import-") && <label>Source import<select required value={form.importId} onChange={(event) => setForm({ ...form, importId: event.target.value })}><option value="">Choose an import</option>{imports.map((item) => <option key={item.id} value={item.id}>{item.fileName} · {new Date(item.createdAt).toLocaleString()} · {item.newCount} new / {item.existingCount} existing</option>)}</select><small>This group includes only contacts classified during the selected import.</small></label>}
         </div>
         <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy ? "Saving..." : "Save group"}</button></div>
       </form>}
