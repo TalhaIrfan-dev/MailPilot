@@ -8,6 +8,7 @@ const writeQueues = new Map();
 const defaultData = {
   [dataFiles.recipients]: [],
   [dataFiles.groups]: [],
+  [dataFiles.imports]: [],
   [dataFiles.templates]: [],
   [dataFiles.drafts]: [],
   [dataFiles.emailHistory]: [],
@@ -30,9 +31,7 @@ const defaultData = {
 };
 
 function resolveDataFile(fileName) {
-  if (!Object.values(dataFiles).includes(fileName)) {
-    throw new Error("Unknown application data file.");
-  }
+  if (!Object.values(dataFiles).includes(fileName)) throw new Error("Unknown application data file.");
   return path.join(dataDirectory, fileName);
 }
 
@@ -40,20 +39,14 @@ async function withFileLock(filePath, operation) {
   const previous = writeQueues.get(filePath) || Promise.resolve();
   const current = previous.catch(() => {}).then(operation);
   writeQueues.set(filePath, current);
-  try {
-    return await current;
-  } finally {
-    if (writeQueues.get(filePath) === current) writeQueues.delete(filePath);
-  }
+  try { return await current; }
+  finally { if (writeQueues.get(filePath) === current) writeQueues.delete(filePath); }
 }
 
 async function writeAtomically(filePath, value) {
   const temporaryPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   try {
-    await fs.writeFile(temporaryPath, JSON.stringify(value, null, 2) + "\n", {
-      encoding: "utf8",
-      flag: "wx"
-    });
+    await fs.writeFile(temporaryPath, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
     await fs.rename(temporaryPath, filePath);
   } catch (error) {
     await fs.rm(temporaryPath, { force: true }).catch(() => {});
@@ -64,45 +57,24 @@ async function writeAtomically(filePath, value) {
 export async function initializeStorage() {
   await fs.mkdir(dataDirectory, { recursive: true });
   await fs.mkdir(uploadsDirectory, { recursive: true });
-
-  const uploadFolders = [
-    "excel", "cv", "transcripts", "certificates", "motivation-letters", "other"
-  ];
-  await Promise.all(uploadFolders.map((folder) =>
-    fs.mkdir(path.join(uploadsDirectory, folder), { recursive: true })
-  ));
-
+  const uploadFolders = ["excel", "cv", "transcripts", "certificates", "motivation-letters", "other"];
+  await Promise.all(uploadFolders.map((folder) => fs.mkdir(path.join(uploadsDirectory, folder), { recursive: true })));
   for (const [fileName, initialValue] of Object.entries(defaultData)) {
     const filePath = resolveDataFile(fileName);
     try {
-      await fs.writeFile(filePath, JSON.stringify(initialValue, null, 2) + "\n", {
-        encoding: "utf8",
-        flag: "wx"
-      });
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-    }
+      await fs.writeFile(filePath, JSON.stringify(initialValue, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
+    } catch (error) { if (error.code !== "EEXIST") throw error; }
   }
 }
 
 export async function readJson(fileName) {
   const filePath = resolveDataFile(fileName);
-  try {
-    return JSON.parse(await fs.readFile(filePath, "utf8"));
-  } catch (error) {
-    if (error.code !== "ENOENT") {
-      throw new Error(`Unable to read ${fileName}: ${error.message}`);
-    }
-
+  try { return JSON.parse(await fs.readFile(filePath, "utf8")); }
+  catch (error) {
+    if (error.code !== "ENOENT") throw new Error(`Unable to read ${fileName}: ${error.message}`);
     await withFileLock(filePath, async () => {
-      try {
-        await fs.writeFile(filePath, JSON.stringify(defaultData[fileName], null, 2) + "\n", {
-          encoding: "utf8",
-          flag: "wx"
-        });
-      } catch (writeError) {
-        if (writeError.code !== "EEXIST") throw writeError;
-      }
+      try { await fs.writeFile(filePath, JSON.stringify(defaultData[fileName], null, 2) + "\n", { encoding: "utf8", flag: "wx" }); }
+      catch (writeError) { if (writeError.code !== "EEXIST") throw writeError; }
     });
     return JSON.parse(await fs.readFile(filePath, "utf8"));
   }
@@ -111,11 +83,8 @@ export async function readJson(fileName) {
 export async function writeJson(fileName, value) {
   const filePath = resolveDataFile(fileName);
   return withFileLock(filePath, async () => {
-    try {
-      await writeAtomically(filePath, value);
-    } catch (error) {
-      throw new Error(`Unable to save ${fileName}: ${error.message}`);
-    }
+    try { await writeAtomically(filePath, value); }
+    catch (error) { throw new Error(`Unable to save ${fileName}: ${error.message}`); }
   });
 }
 
@@ -123,21 +92,14 @@ export async function updateJson(fileName, updater) {
   const filePath = resolveDataFile(fileName);
   return withFileLock(filePath, async () => {
     let currentValue;
-    try {
-      currentValue = JSON.parse(await fs.readFile(filePath, "utf8"));
-    } catch (error) {
-      if (error.code !== "ENOENT") {
-        throw new Error(`Unable to update ${fileName}: ${error.message}`);
-      }
+    try { currentValue = JSON.parse(await fs.readFile(filePath, "utf8")); }
+    catch (error) {
+      if (error.code !== "ENOENT") throw new Error(`Unable to update ${fileName}: ${error.message}`);
       currentValue = defaultData[fileName];
     }
-
     const nextValue = await updater(currentValue);
-    try {
-      await writeAtomically(filePath, nextValue);
-    } catch (error) {
-      throw new Error(`Unable to save ${fileName}: ${error.message}`);
-    }
+    try { await writeAtomically(filePath, nextValue); }
+    catch (error) { throw new Error(`Unable to save ${fileName}: ${error.message}`); }
     return nextValue;
   });
 }
