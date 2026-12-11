@@ -1,8 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { env } from "../config/env.js";
 import { dataFiles } from "../config/paths.js";
 import { readJson, updateJson } from "./jsonStore.js";
 import { resolveMessage, sendQueuedMessage } from "./emailService.js";
+import { resolveSendingDelay } from "./settingsService.js";
 
 let workerRunning = false;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -79,7 +80,13 @@ async function runWorker() {
       const latest = (await readJson(dataFiles.emailQueue)).find((item) => item.id === batch.id);
       if (latest?.status === "terminated") break;
       if (latest?.status === "paused") continue;
-      if (latest?.items.some((item) => item.status === "queued")) await wait(latest.delayMs);
+      const hasNextEmail = latest?.items.some((item) => item.status === "queued" && (latest.batchMode !== "manual" || item.batchNumber === (Number(latest.currentBatchNumber) || 1)));
+      if (hasNextEmail) {
+        const delay = latest.delayMode === "random"
+          ? randomInt(latest.delayMinMs, latest.delayMaxMs + 1)
+          : latest.delayMs;
+        if (delay > 0) await wait(delay);
+      }
     }
   } catch (error) {
     console.error("MailPilot queue worker error:", error);
@@ -101,9 +108,10 @@ export async function createQueueBatch(input) {
   const resolved = await resolveMessage(input, { allowMoreRecipients: true });
   return createQueueBatchFromResolved(resolved, input.delayMs, null, input.batchMode);
 }
-export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null, batchMode = "automatic") {
+export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null, batchMode = "automatic", savedDelayConfig = null) {
   const preferences = await readJson(dataFiles.settings);
   const maximumBatchSize = Math.max(1, Math.min(100, Number(preferences.maximumBatchSize) || 100));
+  const delayConfig = savedDelayConfig || resolveSendingDelay(preferences);
   if (sourceScheduleId) {
     const existing = (await readJson(dataFiles.emailQueue)).find((item) => item.sourceScheduleId === sourceScheduleId);
     if (existing) return summarize(existing);
@@ -115,9 +123,13 @@ export async function createQueueBatchFromResolved(resolved, delayMs, sourceSche
     recipientId: recipient.id, recipientName: recipient.name, recipientEmail: recipient.email,
     batchNumber: Math.floor(index / maximumBatchSize) + 1, status: "queued", createdAt: new Date().toISOString()
   }));
+  const effectiveDelayMs = delayConfig.delayMode === "fixed"
+    ? (delayMs === undefined ? delayConfig.delayMs : Math.max(0, Math.min(60000, Number(delayMs) || 0)))
+    : null;
   const batch = {
     id: batchId, sourceScheduleId, subject: resolved.subject, body: resolved.body, attachments,
-    total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1, delayMs: Number.isFinite(Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs)) ? Math.max(0, Math.min(60000, Number(delayMs ?? preferences.sendingDelayMs ?? env.emailSendDelayMs))) : env.emailSendDelayMs,
+    total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1,
+    delayMode: delayConfig.delayMode, delayMs: effectiveDelayMs, delayMinMs: delayConfig.delayMinMs, delayMaxMs: delayConfig.delayMaxMs,
     status: "queued", testMode: env.emailTransport === "json",
     items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };

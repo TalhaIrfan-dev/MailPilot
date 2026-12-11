@@ -86,7 +86,7 @@ MailPilot is **local-first**: application records are stored as JSON files on th
   <tr>
     <td>
       <h3>⏳ Queue, batches & scheduling</h3>
-      Process messages sequentially, choose automatic or manual batch progression, pause/resume or terminate campaigns, and schedule future sends.
+      Process messages sequentially with fixed or independently randomized delays, choose automatic or manual batch progression, pause/resume or terminate campaigns, and schedule future sends.
     </td>
     <td>
       <h3>📊 Campaigns, history & dashboard</h3>
@@ -256,7 +256,7 @@ Provide the correct SMTP host, port, TLS configuration, account credentials, and
 
 - Selected recipients are expanded into individual queue items.
 - Duplicate recipient targets are removed.
-- Messages are processed sequentially with a configurable delay.
+- Messages are processed sequentially with either a fixed interval or an independently randomized interval configured in Settings. Randomized mode uses inclusive minimum and maximum whole-number bounds in seconds, minutes, or hours (up to 24 hours). Each gap between messages gets its own random delay; the final message has no following delay.
 - Campaign progress, batch summaries, and individual recipient outcomes are shown on the separate **Campaigns** page.
 - Choose **Automatic** progression to continue to the next batch when the current batch completes, or **Manual** progression to wait for you to start each next batch.
 - Active campaigns can be paused and resumed. A campaign can also be terminated; remaining queued recipients are cancelled.
@@ -355,8 +355,13 @@ MailPilot exposes REST endpoints through the Express backend.
 | Email | `POST /api/email/queue/:id/terminate` | Terminate a campaign and cancel remaining queued items |
 | Email | `GET /api/email/history` | Read email history |
 | Email | `POST /api/email/schedule` | Schedule a message |
+| Email | `GET /api/email/scheduled` | List scheduled messages |
+| Email | `GET /api/email/scheduled/:id` | Read a scheduled message |
+| Email | `DELETE /api/email/scheduled/:id` | Cancel a scheduled message that has not entered queue processing |
 | Attachments | `GET /api/attachments` | List attachment metadata |
 | Attachments | `POST /api/attachments` | Upload a file |
+| Attachments | `GET /api/attachments/:id/download` | Download an attachment |
+| Attachments | `DELETE /api/attachments/:id` | Delete an attachment |
 | Settings | `GET /api/settings` | Read workspace settings |
 | Settings | `PUT /api/settings` | Update workspace settings |
 
@@ -375,6 +380,10 @@ Before using real SMTP delivery, verify the main workflows locally in JSON test 
 - [ ] Save and reuse a template.
 - [ ] Upload, select, download, and delete an attachment.
 - [ ] Queue a test message and inspect per-recipient results.
+- [ ] Test Fixed Delay and confirm the configured interval is used between messages.
+- [ ] Test Randomized Delay with a small range (for example, 2–5 seconds) and confirm each observed gap stays within the inclusive bounds; repeated values are possible.
+- [ ] Change delay Settings after creating a campaign and confirm the existing campaign keeps its original delay configuration.
+- [ ] Schedule a message, change delay Settings, and confirm the scheduled message uses the configuration captured when it was scheduled.
 - [ ] Pause and resume a campaign from the Campaigns page.
 - [ ] Test automatic batch progression with more recipients than the configured batch size.
 - [ ] Test manual progression and use Start batch N to continue.
@@ -402,6 +411,7 @@ Automated email tests should use a mock or test transport and must never send re
 | 7 | Sequential queue and progress | Implemented |
 | 8 | Email history and dashboard | Implemented |
 | 9 | Scheduling and workspace settings | Implemented |
+| 10 | Fixed and randomized sending delays | Implemented |
 
 ## 🤝 Contributing
 

@@ -197,7 +197,27 @@ The backend reads `server/.env` when it starts. Changing the file without restar
 
 ### Sending delay
 
-`EMAIL_SEND_DELAY_MS=1000` sets the delay between queued messages in milliseconds. For example, 1000 means one second. Use a value appropriate for your provider's sending limits. The app's queue is sequential and runs in the backend process.
+`EMAIL_SEND_DELAY_MS=1000` is the environment fallback for the fixed delay in milliseconds. Workspace Settings can select either **Fixed delay** (the same interval between emails) or **Randomized delay** (a new independent delay for each gap between emails). Randomized mode accepts minimum and maximum whole-number values with a shared unit of seconds, minutes, or hours. Both endpoints are inclusive, and the maximum allowed range is 24 hours. A campaign snapshots its delay configuration when created; scheduled emails snapshot it when scheduled. Changing Settings does not change an existing campaign.
+
+The queue is sequential and runs in the backend process. Always respect your SMTP provider's sending limits and policies; randomized timing is a pacing option, not a way to bypass provider restrictions.
+
+### Example: configure and verify a randomized delay
+
+For a short local test, open **Settings** and choose:
+
+| Setting | Test value |
+|---|---:|
+| Delay mode | Randomized |
+| Minimum | 2 |
+| Maximum | 5 |
+| Unit | Seconds |
+
+Save Settings, then create a small campaign containing a few test addresses that you control. Keep `EMAIL_TRANSPORT=json` enabled while checking the queue behavior. Observe the time between consecutive queue items: each gap should be within 2–5 seconds, inclusive. A value may repeat because each delay is selected independently. There is no delay after the final message.
+
+To compare modes, switch to **Fixed delay**, configure a short interval, and create a new test campaign. The gaps should use that fixed interval. Settings are captured when a campaign is created, so changing the delay configuration affects new campaigns rather than campaigns already in progress. Scheduled messages capture the delay configuration when they are scheduled.
+
+This is a behavior check, not a delivery-speed guarantee. Scheduler timing, process load, and SMTP response time can affect the total time observed. Do not use randomized timing to exceed or evade your provider's sending limits.
+
 
 `EMAIL_SCHEDULER_INTERVAL_MS=5000` controls how often the scheduler checks for due jobs (5000 ms = 5 seconds).
 
@@ -335,7 +355,9 @@ Open **Settings** to change preferences such as:
 |---|---|
 | Sender display name | Workspace sender-name preference |
 | Theme | System, light, or dark |
-| Delay between emails | Default delay for newly created queue batches |
+| Sending delay mode | Fixed interval or independently randomized interval between messages |
+| Randomized delay bounds | Minimum, maximum, and unit (seconds, minutes, or hours; maximum 24 hours) |
+| Fixed delay | Existing fixed interval for newly created queue batches |
 | Maximum recipients per batch | Batch-size preference (1–100) |
 | Maximum attachment size | Preference value; current upload enforcement remains 10 MB |
 | Email signature | Stores a reusable signature preference; it is not automatically appended to messages yet |
