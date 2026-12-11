@@ -38,7 +38,7 @@ export async function listRecipients(search = "", filters = {}) {
   return recipients.filter((recipient) => {
     const matchesSearch = !term || [recipient.name, recipient.email, recipient.backupEmail, recipient.organization, recipient.category, recipient.notes]
       .some((value) => String(value || "").toLowerCase().includes(term));
-    const outreach = recipient.totalEmailsSent > 0 ? "contacted" : recipient.lastEmailStatus === "failed" ? "failed" : "never_contacted";
+    const outreach = recipient.lastEmailStatus === "failed" ? "failed" : recipient.totalEmailsSent > 0 ? "contacted" : "never_contacted";
     const matchesOutreach = !filters.outreach || filters.outreach === "all" || filters.outreach === outreach;
     const matchesImport = !filters.importStatus || filters.importStatus === "all" ||
       (filters.importStatus === "new" ? Boolean(recipient.firstImportId) && (recipient.importCount || 0) === 1 : !recipient.firstImportId || (recipient.importCount || 0) > 1);
