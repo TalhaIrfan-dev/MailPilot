@@ -86,7 +86,7 @@ MailPilot is **local-first**: application records are stored as JSON files on th
   <tr>
     <td>
       <h3>⏳ Queue, batches & scheduling</h3>
-      Process messages sequentially, choose automatic or manual batch progression, pause/resume or terminate campaigns, and schedule future sends.
+      Process messages sequentially with fixed or independently randomized delays, choose automatic or manual batch progression, pause/resume or terminate campaigns, and schedule future sends.
     </td>
     <td>
       <h3>📊 Campaigns, history & dashboard</h3>
@@ -256,7 +256,7 @@ Provide the correct SMTP host, port, TLS configuration, account credentials, and
 
 - Selected recipients are expanded into individual queue items.
 - Duplicate recipient targets are removed.
-- Messages are processed sequentially with a configurable delay.
+- Messages are processed sequentially with a fixed delay or an independently randomized delay range configured in Settings.
 - Campaign progress, batch summaries, and individual recipient outcomes are shown on the separate **Campaigns** page.
 - Choose **Automatic** progression to continue to the next batch when the current batch completes, or **Manual** progression to wait for you to start each next batch.
 - Active campaigns can be paused and resumed. A campaign can also be terminated; remaining queued recipients are cancelled.
