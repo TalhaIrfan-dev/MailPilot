@@ -100,7 +100,7 @@ export async function importRecipients(rows, options = {}) {
           if (contact[key]) updated[key] = contact[key];
         }
         updated.lastImportedAt = now;
-        updated.importCount = (Number(previous.importCount) || 1) + 1;
+        updated.importCount = (Number(previous.importCount) || 0) + 1;
         updated.lastImportId = importId;
         updated.updatedAt = now;
         Object.assign(previous, updated);
