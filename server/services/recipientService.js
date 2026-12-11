@@ -40,7 +40,7 @@ export async function createRecipient(input) {
     if (recipients.some((item) => normalizeEmail(item.email) === validation.recipient.email)) {
       const error = new Error("A recipient with this email address already exists."); error.statusCode = 409; throw error;
     }
-    recipients.push({ id: randomUUID(), ...validation.recipient, firstImportedAt: now, lastImportedAt: now, importCount: 0, firstImportedAt: null, lastImportedAt: null, firstContactedAt: null, lastContactedAt: null, lastEmailStatus: null, lastEmailAttemptAt: null, lastEmailError: null, totalEmailsSent: 0, createdAt: now, updatedAt: now });
+    recipients.push({ id: randomUUID(), ...validation.recipient, importCount: 0, firstImportedAt: null, lastImportedAt: null, firstContactedAt: null, lastContactedAt: null, lastEmailStatus: null, lastEmailAttemptAt: null, lastEmailError: null, totalEmailsSent: 0, createdAt: now, updatedAt: now });
     return recipients;
   }).then((recipients) => recipients[recipients.length - 1]);
 }
