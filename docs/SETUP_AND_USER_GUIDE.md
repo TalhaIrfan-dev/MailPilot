@@ -416,3 +416,14 @@ Before sending a real batch:
 ---
 
 If you find a bug, record the steps to reproduce it and include the relevant error message, but never include passwords, app passwords, private contact lists, or personal documents.
+
+
+## Smart Contact Registry Data
+
+The contact registry remains JSON-backed. On startup, MailPilot creates an imports.json file when it does not already exist; existing contact, group, campaign, and email-history files are retained.
+
+Primary email addresses are trimmed and lowercased for matching. New import records store first/last import timestamps, import counts, and import IDs. Existing manually created contacts are treated as existing when they first appear in an Excel import.
+
+SMTP outreach metadata is maintained on contact records. Only real SMTP attempts update that metadata; JSON transport simulations are intentionally excluded. Import records and campaign/email history are retained when contacts are deleted in bulk, while group membership is cleared to avoid stale contact IDs.
+
+Back up the server/data directory before bulk deletion or manual JSON edits.
