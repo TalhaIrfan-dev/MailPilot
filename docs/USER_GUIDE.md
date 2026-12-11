@@ -265,7 +265,14 @@ The group contains the matching contacts from that import only.
 
 ### Create a smart group later
 
-On the Groups page, choose **All new recipients (entire directory)** or **All existing recipients (entire directory)**. MailPilot selects every contact in the current directory matching that classification, regardless of which import introduced the contact. The group stores a snapshot of those matching contacts at creation time; later imports do not automatically change its membership. Custom groups continue to work as before.
+On the Groups page, choose one of four smart-group options:
+
+- **All new recipients (entire directory):** every currently new contact in the directory.
+- **All existing recipients (entire directory):** every currently existing contact in the directory.
+- **New recipients from a specific import:** only contacts classified as new in the selected import.
+- **Existing recipients from a specific import:** only contacts classified as existing in the selected import.
+
+Directory-wide groups do not require a source import. Import-specific groups ask you to select one. Both types store a snapshot of matching contacts at creation time; later imports do not automatically change existing group membership. Custom groups continue to work as before.
 
 ### Import and outreach status
 
