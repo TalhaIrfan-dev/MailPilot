@@ -259,7 +259,7 @@ export default function App() {
               <div><div className="eyebrow">CONTACT DIRECTORY</div><h2>Manage your recipients</h2><p>Store, classify, and track your outreach contacts.</p></div>
               <div className="toolbar-actions">
                 <label className="secondary-button upload-button">＋ Import Excel<input type="file" accept=".xlsx,.xls,.csv" onChange={previewImport} disabled={busy} /></label>
-                <button className="secondary-button" onClick={async () => { if (!recipients.length || !window.confirm(`Delete all ${recipients.length} contacts? Groups will remain but become empty. Campaign and import history will be preserved.`)) return; try { const result = await apiRequest("/api/recipients/all", { method: "DELETE" }); await loadRecipients(""); setMessage(result.message); } catch (e) { setError(e.message); } }}>Delete All Contacts</button>
+                <button className="secondary-button" onClick={async () => { try { const allData = await apiRequest("/api/recipients?importStatus=all&outreach=all"); const total = allData.count || 0; if (!total || !window.confirm(`Delete all ${total} contacts? Groups will remain but become empty. Campaign and import history will be preserved.`)) return; const result = await apiRequest("/api/recipients/all", { method: "DELETE" }); await loadRecipients(""); setMessage(result.message); } catch (e) { setError(e.message); } }}>Delete All Contacts</button>
                 <button className="primary-button" onClick={openNewRecipient}>＋ Add recipient</button>
               </div>
             </section>
