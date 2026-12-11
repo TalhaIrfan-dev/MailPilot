@@ -31,6 +31,18 @@ export async function createGroup(input) {
       .map((recipient) => recipient.id);
     if (!recipientIds.length) fail("There are no " + input.smartType + " recipients in the contact directory.", 409);
     sourceType = input.smartType;
+  } else if (["import-new", "import-existing"].includes(input.smartType)) {
+    const [imports, recipients] = await Promise.all([readJson(dataFiles.imports), readJson(dataFiles.recipients)]);
+    const selectedImport = imports.find((item) => item.id === cleanText(input.importId));
+    if (!selectedImport) fail("Select a valid source import.", 400);
+    sourceImportId = selectedImport.id;
+    sourceType = input.smartType;
+    const requestedIds = input.smartType === "import-new"
+      ? selectedImport.newRecipientIds || []
+      : selectedImport.existingRecipientIds || [];
+    const currentIds = new Set(recipients.map((recipient) => recipient.id));
+    recipientIds = requestedIds.filter((id) => currentIds.has(id));
+    if (!recipientIds.length) fail("The selected import has no matching recipients remaining in the directory.", 409);
   }
   const now = new Date().toISOString();
   return updateJson(dataFiles.groups, (groups) => {
