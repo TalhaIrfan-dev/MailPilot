@@ -201,6 +201,23 @@ For sending delay, choose **Fixed delay** to use the same interval between email
 
 The current upload route enforces a 10 MB per-file limit. The signature preference is stored but is not automatically appended to messages yet.
 
+### Example: test the delay settings
+
+To verify the behavior without sending real email:
+
+1. Keep `EMAIL_TRANSPORT=json` in `server/.env`.
+2. Open **Settings** and select **Randomized delay**.
+3. Set Minimum to `2`, Maximum to `5`, and Unit to **Seconds**.
+4. Save the settings.
+5. Create a new small campaign using test contacts.
+6. Observe the gaps between consecutive queue items. Each configured random gap should be between 2 and 5 seconds, inclusive. The same value can occur more than once.
+7. Switch to **Fixed delay**, save a fixed interval, and create another campaign to compare the behavior.
+
+There is no delay after the final message. A campaign keeps the delay settings captured at campaign creation, and a scheduled email keeps the settings captured when it was scheduled. Changing Settings therefore applies to newly created campaigns and newly scheduled emails, not to work that has already captured its configuration.
+
+Actual elapsed time can also include processing and transport overhead. Always respect your SMTP provider's limits; delay settings control pacing and do not increase your permitted sending quota.
+
+
 SMTP credentials are not configured on the Settings page. They belong only in the private backend `server/.env` file.
 
 ## 13. Local data and privacy
