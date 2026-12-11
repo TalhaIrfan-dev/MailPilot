@@ -192,12 +192,12 @@ Open **Settings** to change available workspace preferences, including:
 
 - Sender display-name preference
 - Light or dark theme
-- Default delay between queued emails
+- Fixed or randomized delay between queued emails (minimum, maximum, and seconds/minutes/hours)
 - Maximum recipients per batch (1–100)
 - Maximum attachment-size preference
 - Email signature preference
 
-The current upload route enforces a 10 MB per-file limit. The signature preference is stored but is not automatically appended to messages yet.
+For sending delay, choose **Fixed delay** to use the same interval between emails, or **Randomized delay** to independently choose a delay between the configured minimum and maximum. Randomized bounds use whole numbers and can be expressed in seconds, minutes, or hours (up to 24 hours). The bounds are inclusive, so a repeated delay value is possible. A campaign keeps the delay configuration captured when it is created; changing Settings does not alter an existing campaign. Scheduled emails capture the delay configuration when they are scheduled.\n\nThe current upload route enforces a 10 MB per-file limit. The signature preference is stored but is not automatically appended to messages yet.
 
 SMTP credentials are not configured on the Settings page. They belong only in the private backend `server/.env` file.
 
