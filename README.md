@@ -373,7 +373,14 @@ Before using real SMTP delivery, verify the main workflows locally in JSON test 
 
 - [ ] Start the frontend and backend.
 - [ ] Add, edit, search, and delete a recipient.
-- [ ] Import a spreadsheet and review invalid/duplicate rows.
+- [ ] Import a spreadsheet and review new, existing, duplicate, and invalid row counts.
+- [ ] Re-import some contacts and confirm they are classified as existing without losing their metadata.
+- [ ] Import a spreadsheet with **Also create a group from this import** enabled; test all, new-only, and existing-only membership.
+- [ ] Create directory-wide new-recipient and existing-recipient groups.
+- [ ] Create import-specific new-recipient and existing-recipient groups.
+- [ ] Confirm smart-group membership is a snapshot and does not change automatically after a later import.
+- [ ] Test the Import status and Outreach status filters independently.
+- [ ] Test Delete All Contacts and confirm groups are emptied while import and campaign/email history are preserved.
 - [ ] Create a group and manage its members.
 - [ ] Compose a message using personalization placeholders.
 - [ ] Save a draft, reopen it, and check its saved selections.
