@@ -12,9 +12,10 @@ async function request(path, options = {}) {
 export default function GroupsPage({ onMessage, onError }) {
   const [groups, setGroups] = useState([]);
   const [recipients, setRecipients] = useState([]);
+  const [imports, setImports] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [form, setForm] = useState({ name: "", description: "" });
+  const [form, setForm] = useState({ name: "", description: "", smartType: "custom", importId: "" });
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,10 +35,11 @@ export default function GroupsPage({ onMessage, onError }) {
   }
 
   useEffect(() => {
-    Promise.all([request("/api/groups"), request("/api/recipients")])
-      .then(([groupData, recipientData]) => {
+    Promise.all([request("/api/groups"), request("/api/recipients"), request("/api/groups/imports/options")])
+      .then(([groupData, recipientData, importData]) => {
         setGroups(groupData.groups);
         setRecipients(recipientData.recipients);
+        setImports(importData.imports || []);
       })
       .catch((error) => onError(error.message));
   }, []);
@@ -49,14 +51,14 @@ export default function GroupsPage({ onMessage, onError }) {
 
   function startCreate() {
     setEditingId(null);
-    setForm({ name: "", description: "" });
+    setForm({ name: "", description: "", smartType: "custom", importId: imports[0]?.id || "" });
     setShowForm(true);
     onError("");
   }
 
   function startEdit(group) {
     setEditingId(group.id);
-    setForm({ name: group.name, description: group.description || "" });
+    setForm({ name: group.name, description: group.description || "", smartType: "custom", importId: "" });
     setShowForm(true);
     onError("");
   }
@@ -149,6 +151,8 @@ export default function GroupsPage({ onMessage, onError }) {
         <div className="form-grid">
           <label>Group name *<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Erasmus Universities" /></label>
           <label>Description<input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Optional description" /></label>
+          {!editingId && <label>Group membership<select value={form.smartType} onChange={(event) => setForm({ ...form, smartType: event.target.value })}><option value="custom">Custom group (add members later)</option><option value="new">New recipients from an import</option><option value="existing">Existing recipients from an import</option></select></label>}
+          {!editingId && form.smartType !== "custom" && <label>Source import<select required value={form.importId} onChange={(event) => setForm({ ...form, importId: event.target.value })}><option value="">Choose an import</option>{imports.map((item) => <option key={item.id} value={item.id}>{item.fileName} · {new Date(item.createdAt).toLocaleString()} · {item.newCount} new / {item.existingCount} existing</option>)}</select><small>The group uses the contacts classified during that specific import.</small></label>}
         </div>
         <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy ? "Saving..." : "Save group"}</button></div>
       </form>}
