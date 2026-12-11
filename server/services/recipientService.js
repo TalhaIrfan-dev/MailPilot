@@ -110,6 +110,7 @@ export async function importRecipients(rows, options = {}) {
         for (const key of ["name", "backupEmail", "organization", "category", "notes"]) {
           if (contact[key]) updated[key] = contact[key];
         }
+        updated.firstImportedAt = previous.firstImportedAt || now;
         updated.lastImportedAt = now;
         updated.importCount = (Number(previous.importCount) || 0) + 1;
         updated.lastImportId = importId;
