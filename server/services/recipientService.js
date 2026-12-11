@@ -5,6 +5,20 @@ import { readJson, updateJson } from "./jsonStore.js";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function normalizeEmail(value) { return String(value || "").trim().toLowerCase(); }
 
+function getOutreachMetadata(email, history) {
+  const attempts = history.filter((item) => normalizeEmail(item.recipientEmail) === normalizeEmail(email) && !item.testMode)
+    .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  const sent = attempts.filter((item) => item.status === "sent");
+  return {
+    firstContactedAt: sent.length ? sent[sent.length - 1].createdAt : null,
+    lastContactedAt: sent.length ? sent[0].createdAt : null,
+    totalEmailsSent: sent.length,
+    lastEmailStatus: attempts.length ? attempts[0].status : null,
+    lastEmailAttemptAt: attempts.length ? attempts[0].createdAt : null,
+    lastEmailError: attempts.length ? (attempts[0].error || null) : null
+  };
+}
+
 export function validateRecipient(input) {
   const name = String(input.name || "").trim();
   const email = normalizeEmail(input.email);
@@ -36,11 +50,12 @@ export async function createRecipient(input) {
   const validation = validateRecipient(input);
   if (!validation.valid) { const error = new Error(validation.message); error.statusCode = 400; throw error; }
   const now = new Date().toISOString();
+  const outreach = getOutreachMetadata(validation.recipient.email, await readJson(dataFiles.emailHistory));
   return updateJson(dataFiles.recipients, (recipients) => {
     if (recipients.some((item) => normalizeEmail(item.email) === validation.recipient.email)) {
       const error = new Error("A recipient with this email address already exists."); error.statusCode = 409; throw error;
     }
-    recipients.push({ id: randomUUID(), ...validation.recipient, importCount: 0, firstImportedAt: null, lastImportedAt: null, firstContactedAt: null, lastContactedAt: null, lastEmailStatus: null, lastEmailAttemptAt: null, lastEmailError: null, totalEmailsSent: 0, createdAt: now, updatedAt: now });
+    recipients.push({ id: randomUUID(), ...validation.recipient, importCount: 0, firstImportedAt: null, lastImportedAt: null, ...outreach, createdAt: now, updatedAt: now });
     return recipients;
   }).then((recipients) => recipients[recipients.length - 1]);
 }
@@ -93,6 +108,7 @@ export async function importRecipients(rows, options = {}) {
     }
   }
   const now = new Date().toISOString();
+  const emailHistory = await readJson(dataFiles.emailHistory);
   const importId = randomUUID();
   const result = { importId, imported: 0, newCount: 0, existingCount: 0, duplicates: 0, invalid: 0, updated: 0, newRecipientIds: [], existingRecipientIds: [], recipients: [] };
   await updateJson(dataFiles.recipients, (existing) => {
@@ -121,7 +137,7 @@ export async function importRecipients(rows, options = {}) {
         result.existingRecipientIds.push(previous.id);
         result.recipients.push(previous);
       } else {
-        const recipient = { id: randomUUID(), ...contact, firstImportedAt: now, lastImportedAt: now, importCount: 1, firstImportId: importId, lastImportId: importId, firstContactedAt: null, lastContactedAt: null, totalEmailsSent: 0, createdAt: now, updatedAt: now };
+        const recipient = { id: randomUUID(), ...contact, firstImportedAt: now, lastImportedAt: now, importCount: 1, firstImportId: importId, lastImportId: importId, ...getOutreachMetadata(contact.email, emailHistory), createdAt: now, updatedAt: now };
         existing.push(recipient); byEmail.set(contact.email, recipient);
         result.imported += 1; result.newCount += 1;
         result.newRecipientIds.push(recipient.id); result.recipients.push(recipient);
