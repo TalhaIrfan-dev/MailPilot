@@ -448,7 +448,7 @@ MailPilot compares normalized email addresses against its central contact regist
 - New contacts are those first introduced by an import; contacts already in the directory (including manually added contacts) are classified as existing.
 - Import history records the source filename, date, counts, and contact IDs for each import.
 - Optionally create a group during import containing all contacts, only new contacts, or only existing contacts from that file.
-- The Groups page can create a new-recipient or existing-recipient group from a selected import.
+- The Groups page can create directory-wide groups containing all currently new or existing recipients, regardless of import source.
 - Contact filters separate import status from outreach status.
 - Outreach history is updated from real SMTP attempts. Simulated JSON/test-mode sends do not count as contacted.
 - Delete All Contacts removes directory entries and clears group membership while preserving campaign/email history and import records.
