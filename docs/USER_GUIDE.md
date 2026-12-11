@@ -47,14 +47,18 @@ The primary Email is used by the current sending workflow. Backup Email is store
 
 ### Import an Excel or CSV list
 
-1. Prepare an `.xlsx`, `.xls`, or `.csv` file.
+1. Prepare an `.xlsx`, `.xls`, or `.csv` file with one contact per row.
 2. Include a name column and a primary email column. Optional columns can include Backup Email, Organization, Category, and Notes.
 3. On **Recipients**, select **Import Excel** and choose the file.
 4. Review the preview and map each source column to the matching MailPilot field.
-5. Confirm the import.
-6. Read the summary showing imported, duplicate, and invalid rows.
+5. If you want a group created from this file, enable **Also create a group from this import**, enter a unique group name, and choose its membership:
+   - **All contacts from this file** — every valid contact in this import, whether new or existing.
+   - **Only new recipients** — contacts added to the directory for the first time by this import.
+   - **Only existing recipients** — contacts that were already in the directory before this import.
+6. Confirm the import. If group creation is enabled, MailPilot creates the named group from the selected contacts.
+7. Review the import summary and the Import history section, which show new, existing, duplicate, and invalid counts.
 
-Use the sample CSV template linked on the Recipients page. The preview shows up to ten rows. Invalid rows and duplicate primary email addresses are skipped.
+Use the sample CSV template linked on the Recipients page. The preview shows up to ten rows. Invalid rows and duplicate primary email addresses within the same file are skipped. A primary email is trimmed and lowercased for matching. Backup Email is not used to identify duplicates.
 
 ### Search, edit, or delete
 
@@ -62,13 +66,19 @@ Use the search field to find contacts. Use a contact's edit action to update its
 
 ## 4. Organize recipients into groups
 
-1. Open **Groups**.
-2. Create a group and provide a descriptive name.
-3. Select the contacts to include.
-4. Save the group.
-5. Reopen the group when you need to review or change its membership.
+Open **Groups** and create a group with a unique name. Choose the membership type:
 
-Groups let you select a set of contacts together in Compose. A contact may belong to more than one group. Selecting the same contact directly and through a group does not intentionally create duplicate queue recipients.
+- **Custom group (add members later):** create an initially empty group, then add or remove contacts manually.
+- **All new recipients (entire directory):** include every contact currently imported exactly once.
+- **All existing recipients (entire directory):** include manually added contacts and contacts imported more than once.
+- **New recipients from a specific import:** choose a recorded import and include only the contacts classified as new in that import.
+- **Existing recipients from a specific import:** choose a recorded import and include only the contacts classified as existing in that import.
+
+The Source import selector appears only for the two import-specific options. Directory-wide options use the complete current contact directory and do not require selecting a file.
+
+Smart groups are snapshots: MailPilot saves the matching contact IDs as group members when the group is created. Later imports do not automatically add or remove members from an existing smart group. You can manage membership afterward. A contact may belong to more than one group. Selecting the same contact directly and through a group does not intentionally create duplicate queue recipients.
+
+You can also create an import-specific group directly in the spreadsheet import flow by enabling **Also create a group from this import**. Choose all contacts, only new recipients, or only existing recipients and provide a unique group name.
 
 ## 5. Compose a message
 
@@ -276,10 +286,16 @@ Directory-wide groups do not require a source import. Import-specific groups ask
 
 ### Import and outreach status
 
-The Contacts table distinguishes import status from outreach status. A contact may be existing but never contacted. Importing a contact does not mark it as contacted.
+The Recipients page has separate filters for **Import status** and **Outreach status**. Import status describes how often a contact has appeared in imports; outreach status describes email sending activity. These are independent: a contact can be existing but never contacted.
 
-Real SMTP send attempts update outreach metadata. A successful SMTP send increments the sent count; a failed SMTP attempt is recorded separately. JSON test-mode simulations do not count as real outreach.
+- **New:** imported once and currently present in the directory.
+- **Existing:** manually added, or imported more than once.
+- **Never contacted:** no real SMTP send attempt has been recorded.
+- **Contacted:** at least one successful real SMTP send has been recorded.
+- **Failed:** the latest recorded real SMTP attempt failed.
+
+Real SMTP send attempts update outreach metadata. JSON test-mode simulations do not count as real outreach.
 
 ### Delete all contacts
 
-Use **Delete All Contacts** on the Recipients page to clear the directory. MailPilot asks for confirmation and reports the number of removed contacts. Existing groups are retained but emptied. Campaign/email history and import history are preserved. This action cannot be undone; export or back up your local data before confirming.
+Use **Delete All Contacts** on the Recipients page to clear the directory. MailPilot asks for confirmation and reports the number of contacts to be removed. Existing group records are retained but emptied. Campaign/email history and import history are preserved. This action cannot be undone; back up `server/data/` before confirming. Because the directory is empty afterward, a contact imported again later will be classified as new.
