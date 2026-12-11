@@ -39,11 +39,17 @@ export default function App() {
   const [importStatusFilter, setImportStatusFilter] = useState("all");
   const [outreachFilter, setOutreachFilter] = useState("all");
   const [emailSummary, setEmailSummary] = useState({ total: 0, sent: 0, failed: 0, queued: 0, sending: 0 });
+  const [importHistory, setImportHistory] = useState([]);
 
   async function loadRecipients(term = search) {
     const params = new URLSearchParams({ search: term, importStatus: importStatusFilter, outreach: outreachFilter });
     const data = await apiRequest(`/api/recipients?${params.toString()}`);
     setRecipients(data.recipients);
+  }
+
+  async function loadImportHistory() {
+    const data = await apiRequest("/api/recipients/imports");
+    setImportHistory(data.imports || []);
   }
 
   useEffect(() => {
@@ -70,7 +76,10 @@ export default function App() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      if (page === "recipients") loadRecipients(search).catch((e) => setError(e.message));
+      if (page === "recipients") {
+        loadRecipients(search).catch((e) => setError(e.message));
+        loadImportHistory().catch((e) => setError(e.message));
+      }
     }, 250);
     return () => clearTimeout(timer);
   }, [search, page, importStatusFilter, outreachFilter]);
@@ -180,6 +189,9 @@ export default function App() {
       });
       setImportData(null);
       setCreateImportGroup(false);
+      setImportGroupName("");
+      setImportStatusFilter("all");
+      setOutreachFilter("all");
       const groupNotice = result.groupCreated ? ` Group "${result.groupName}" created with ${result.groupRecipientCount} contacts.` : "";
       await loadRecipients("");
       setSearch("");
@@ -304,6 +316,12 @@ export default function App() {
                 {recipients.map((recipient) => <tr key={recipient.id}><td><strong>{recipient.name}</strong></td><td>{recipient.email}</td><td><span className={`contact-state ${(!recipient.firstImportId || (recipient.importCount || 0) > 1) ? "existing" : "new"}`}>{(!recipient.firstImportId || (recipient.importCount || 0) > 1) ? "Existing" : "New"}</span></td><td><span className={`contact-state ${recipient.totalEmailsSent > 0 ? "contacted" : "never"}`}>{recipient.totalEmailsSent > 0 ? "Contacted" : "Never contacted"}</span></td><td>{recipient.importCount || 0}</td><td>{recipient.totalEmailsSent || 0}</td><td>{recipient.organization || "—"}</td><td><div className="row-actions"><button onClick={() => openEditRecipient(recipient)}>Edit</button><button className="delete-action" onClick={() => deleteRecipient(recipient.id)}>Delete</button></div></td></tr>)}
                 {!recipients.length && <tr><td colSpan="8" className="empty-state">No recipients match these filters.</td></tr>}
               </tbody></table></div>
+            </section>
+
+            <section className="panel import-history-panel">
+              <div className="directory-heading"><div><h3>Import history <span className="count-pill">{importHistory.length}</span></h3><p>Review previous Excel and CSV imports.</p></div><button className="secondary-button" onClick={() => loadImportHistory().catch((e) => setError(e.message))}>Refresh</button></div>
+              {importHistory.slice(0, 10).map((item) => <div className="import-history-row" key={item.id}><span><strong>{item.fileName}</strong><small>{new Date(item.createdAt).toLocaleString()}</small></span><span className="import-history-counts"><span>{item.newCount} new</span><span>{item.existingCount} existing</span><span>{item.duplicates} duplicates</span><span>{item.invalid} invalid</span></span></div>)}
+              {!importHistory.length && <div className="empty-state">No imports recorded yet.</div>}
             </section>
           </>
         ) : (
