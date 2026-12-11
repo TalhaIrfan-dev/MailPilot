@@ -443,14 +443,32 @@ MailPilot is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for d
 
 ## Smart Contact Management
 
-MailPilot compares normalized email addresses against its central contact registry during every Excel/CSV import. The import result separates new contacts, existing contacts, duplicate rows, and invalid rows. Existing contacts are updated with non-empty imported details without resetting their import or outreach history.
+MailPilot maintains a central contact registry and compares trimmed, lowercased primary email addresses during each Excel/CSV import. The import summary separates newly added contacts, contacts already in the directory, duplicate rows within the file, and invalid rows. Existing contacts are updated with non-empty imported details while their import and outreach metadata is retained.
 
-- New contacts are those first introduced by an import; contacts already in the directory (including manually added contacts) are classified as existing.
-- Import history records the source filename, date, counts, and contact IDs for each import.
-- Optionally create a group during import containing all contacts, only new contacts, or only existing contacts from that file.
-- The Groups page can create directory-wide smart groups or import-specific groups for new and existing recipients.
-- Contact filters separate import status from outreach status.
-- Outreach history is updated from real SMTP attempts. Simulated JSON/test-mode sends do not count as contacted.
-- Delete All Contacts removes directory entries and clears group membership while preserving campaign/email history and import records.
+### How new and existing status works
 
-Email addresses are trimmed and lowercased before matching. The primary email is the unique contact identifier; backup email addresses are not used for deduplication.
+- **New recipient:** A contact first added by an import. It has an import count of one.
+- **Existing recipient:** A contact already in the directory before the current import. This includes manually added contacts and contacts imported previously. After a repeat import, its import count increases.
+- **Duplicate row:** A repeated primary email within the same spreadsheet. Duplicate rows are skipped.
+- **Invalid row:** A row that does not contain the required valid contact details. Invalid rows are skipped.
+
+The Recipients page keeps import status separate from outreach status. A contact can be existing but never contacted. Only real SMTP attempts update outreach metadata; JSON test-mode simulations do not count as real outreach.
+
+### Import history and groups
+
+Import history records each source filename, date, classification counts, and the contact IDs associated with that import. During import, you can optionally create a group and choose to include all valid contacts from that file, only the new contacts, or only the existing contacts from that file.
+
+The Groups page also supports four smart-group options:
+
+- **All new recipients (entire directory):** all contacts currently imported exactly once.
+- **All existing recipients (entire directory):** all manually added contacts and all contacts imported more than once.
+- **New recipients from a specific import:** contacts classified as new in the selected import.
+- **Existing recipients from a specific import:** contacts classified as existing in the selected import.
+
+Directory-wide groups do not need a source import. Import-specific groups require one. Smart groups store a snapshot of the matching contact IDs when created; later imports do not automatically update their membership. Custom groups remain available for manually managed membership.
+
+### Bulk deletion and preserved records
+
+**Delete All Contacts** removes all contacts from the directory and clears membership from existing groups. It preserves group records, import history, campaign records, and email history. This action cannot be undone; back up `server/data/` before using it. The next import starts with an empty contact directory, so previously imported addresses are classified as new again.
+
+Primary email is the unique matching key. Backup email is stored as an alternate contact detail and is not used for deduplication.
