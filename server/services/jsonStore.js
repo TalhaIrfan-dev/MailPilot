@@ -65,6 +65,40 @@ export async function initializeStorage() {
       await fs.writeFile(filePath, JSON.stringify(initialValue, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
     } catch (error) { if (error.code !== "EEXIST") throw error; }
   }
+
+  // Backfill outreach metadata for contacts created before Smart Contact Management.
+  const recipientsPath = resolveDataFile(dataFiles.recipients);
+  const historyPath = resolveDataFile(dataFiles.emailHistory);
+  const [recipients, history] = await Promise.all([
+    fs.readFile(recipientsPath, "utf8").then(JSON.parse),
+    fs.readFile(historyPath, "utf8").then(JSON.parse)
+  ]);
+  const normalize = (value) => String(value || "").trim().toLowerCase();
+  let migrated = false;
+  const updatedRecipients = recipients.map((recipient) => {
+    const attempts = history.filter((item) => normalize(item.recipientEmail) === normalize(recipient.email) && !item.testMode)
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    const sent = attempts.filter((item) => item.status === "sent");
+    const newest = attempts[0];
+    const earliestSent = sent.length ? sent[sent.length - 1] : null;
+    const next = {
+      ...recipient,
+      importCount: Number.isFinite(Number(recipient.importCount)) ? Number(recipient.importCount) : 0,
+      firstImportedAt: recipient.firstImportedAt || null,
+      lastImportedAt: recipient.lastImportedAt || null,
+      firstContactedAt: recipient.firstContactedAt || (earliestSent ? earliestSent.createdAt : null),
+      lastContactedAt: recipient.lastContactedAt || (sent[0] ? sent[0].createdAt : null),
+      totalEmailsSent: Math.max(Number(recipient.totalEmailsSent) || 0, sent.length),
+      lastEmailStatus: recipient.lastEmailAttemptAt && newest && recipient.lastEmailAttemptAt > newest.createdAt
+        ? recipient.lastEmailStatus : (newest ? newest.status : (recipient.lastEmailStatus || null)),
+      lastEmailAttemptAt: recipient.lastEmailAttemptAt || (newest ? newest.createdAt : null),
+      lastEmailError: recipient.lastEmailAttemptAt && newest && recipient.lastEmailAttemptAt > newest.createdAt
+        ? recipient.lastEmailError : (newest ? (newest.error || null) : null)
+    };
+    if (JSON.stringify(next) !== JSON.stringify(recipient)) migrated = true;
+    return next;
+  });
+  if (migrated) await writeAtomically(recipientsPath, updatedRecipients);
 }
 
 export async function readJson(fileName) {
