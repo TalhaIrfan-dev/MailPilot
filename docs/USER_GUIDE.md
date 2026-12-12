@@ -174,6 +174,12 @@ Open **Campaigns** from the left navigation. Campaign cards show the subject, mo
 
 Each campaign shows counts for queued, sending, sent, failed, and cancelled recipients. Expand **Recipient results** to inspect the result for each contact.
 
+### Recover failed recipients
+
+When a campaign has failed recipients, choose **Review & retry all failed** to open Compose with only failed contacts selected and the original subject, body, attachments, and batch progression prefilled. Review the recipients and message before selecting **Send individually**; MailPilot does not send automatically. Expand **Recipient results** to select individual failed recipients and choose **Review & retry selected**. Successful recipients from the original campaign are never included in retry selections.
+
+Choose **Create group from all failed** or select specific failed recipients and choose **Create group from selected** to save them as a reusable custom group. A retry is a separate campaign linked to the original campaign; the original campaign results remain unchanged.
+
 ### Automatic progression
 
 If Automatic was selected in Compose, the worker continues to later batches after the current batch finishes. No manual action is required to advance the batch.
