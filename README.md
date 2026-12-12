@@ -203,6 +203,7 @@ Use these placeholders in the email subject or body:
 | `{{name}}` | Recipient's name |
 | `{{email}}` | Recipient's email address |
 | `{{organization}}` | Recipient's organization |
+| `{{country}}` | Recipient's country |
 
 Example:
 
