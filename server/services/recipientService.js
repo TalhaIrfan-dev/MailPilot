@@ -24,25 +24,27 @@ export function validateRecipient(input) {
   const email = normalizeEmail(input.email);
   const backupEmail = normalizeEmail(input.backupEmail);
   const organization = String(input.organization || "").trim();
+  const country = String(input.country || "").trim();
   const category = String(input.category || "").trim();
   const notes = String(input.notes || "").trim();
   if (!name) return { valid: false, message: "Name is required." };
   if (!EMAIL_PATTERN.test(email)) return { valid: false, message: "Enter a valid email address." };
   if (backupEmail && !EMAIL_PATTERN.test(backupEmail)) return { valid: false, message: "Enter a valid backup email address." };
-  return { valid: true, recipient: { name, email, backupEmail, organization, category, notes } };
+  return { valid: true, recipient: { name, email, backupEmail, organization, country, category, notes } };
 }
 
 export async function listRecipients(search = "", filters = {}) {
   const recipients = await readJson(dataFiles.recipients);
   const term = String(search).trim().toLowerCase();
   return recipients.filter((recipient) => {
-    const matchesSearch = !term || [recipient.name, recipient.email, recipient.backupEmail, recipient.organization, recipient.category, recipient.notes]
+    const matchesSearch = !term || [recipient.name, recipient.email, recipient.backupEmail, recipient.organization, recipient.country, recipient.category, recipient.notes]
       .some((value) => String(value || "").toLowerCase().includes(term));
     const outreach = recipient.lastEmailStatus === "failed" ? "failed" : recipient.totalEmailsSent > 0 ? "contacted" : "never_contacted";
     const matchesOutreach = !filters.outreach || filters.outreach === "all" || filters.outreach === outreach;
+    const matchesCountry = !filters.country || String(recipient.country || "").toLowerCase().includes(String(filters.country).trim().toLowerCase());
     const matchesImport = !filters.importStatus || filters.importStatus === "all" ||
       (filters.importStatus === "new" ? Boolean(recipient.firstImportId) && (recipient.importCount || 0) === 1 : !recipient.firstImportId || (recipient.importCount || 0) > 1);
-    return matchesSearch && matchesOutreach && matchesImport;
+    return matchesSearch && matchesOutreach && matchesImport && matchesCountry;
   });
 }
 
@@ -123,7 +125,7 @@ export async function importRecipients(rows, options = {}) {
       const previous = byEmail.get(contact.email);
       if (previous) {
         const updated = { ...previous };
-        for (const key of ["name", "backupEmail", "organization", "category", "notes"]) {
+        for (const key of ["name", "backupEmail", "organization", "country", "category", "notes"]) {
           if (contact[key]) updated[key] = contact[key];
         }
         updated.firstImportedAt = previous.firstImportedAt || now;
