@@ -162,7 +162,6 @@ export async function importRecipients(rows, options = {}) {
   };
   await updateJson(dataFiles.imports, (imports) => [importRecord, ...imports]);
 
-  const groupMode = options.groupMode || (options.createGroup ? "create" : "none");
   if (groupMode === "create" && groupName) {
     const scope = options.groupScope || "all";
     const memberIds = scope === "new" ? result.newRecipientIds : scope === "existing" ? result.existingRecipientIds : importRecord.recipientIds;
@@ -180,13 +179,14 @@ export async function importRecipients(rows, options = {}) {
     await updateJson(dataFiles.groups, (groups) => {
       targetGroup = groups.find((group) => group.id === cleanText(options.groupId));
       if (!targetGroup) { const error = new Error("The selected group no longer exists."); error.statusCode = 404; throw error; }
-      targetGroup.recipientIds = [...new Set([...(targetGroup.recipientIds || []), ...memberIds])];
+      const previousIds = new Set(targetGroup.recipientIds || []);
+      result.groupRecipientCount = memberIds.filter((id) => !previousIds.has(id)).length;
+      targetGroup.recipientIds = [...previousIds, ...memberIds.filter((id) => !previousIds.has(id))];
       targetGroup.updatedAt = now;
       return groups;
     });
     result.groupUpdated = true;
     result.groupName = targetGroup.name;
-    result.groupRecipientCount = memberIds.length;
   } else result.groupCreated = false;
 
   result.importRecord = importRecord;
