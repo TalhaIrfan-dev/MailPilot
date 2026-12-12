@@ -481,3 +481,7 @@ Directory-wide groups do not need a source import. Import-specific groups requir
 **Delete All Contacts** removes all contacts from the directory and clears membership from existing groups. It preserves group records, import history, campaign records, and email history. This action cannot be undone; back up `server/data/` before using it. The next import starts with an empty contact directory, so previously imported addresses are classified as new again.
 
 Primary email is the unique matching key. Backup email is stored as an alternate contact detail and is not used for deduplication.
+
+### Live campaign delay control
+
+The Campaigns page lets you change the minimum and maximum sending delay (in seconds) while a campaign is queued, sending, or paused. Applying a new range immediately recalculates the active waiting countdown; an email already in progress is not interrupted. The range is saved with the campaign (whole seconds, maximum 24 hours).
