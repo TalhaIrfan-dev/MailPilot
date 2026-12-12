@@ -13,6 +13,7 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [selectedFailed, setSelectedFailed] = useState({});
+  const [delayDrafts, setDelayDrafts] = useState({});
 
   const refreshCampaigns = useCallback(async () => {
     try {
@@ -73,6 +74,28 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
     finally { setBusyId(""); }
   }
 
+  function campaignDelayDraft(campaign) {
+    const saved = delayDrafts[campaign.id];
+    if (saved) return saved;
+    const min = campaign.delayMode === "random" ? campaign.delayMinMs : campaign.delayMs;
+    const max = campaign.delayMode === "random" ? campaign.delayMaxMs : campaign.delayMs;
+    return { min: Math.round((Number(min) || 0) / 1000), max: Math.round((Number(max ?? min) || 0) / 1000) };
+  }
+  async function applyCampaignDelay(campaign) {
+    const draft = campaignDelayDraft(campaign);
+    setBusyId(campaign.id);
+    try {
+      const result = await request(`/api/email/queue/${campaign.id}/delay`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delayMinSeconds: Number(draft.min), delayMaxSeconds: Number(draft.max) })
+      });
+      setCampaigns((current) => current.map((item) => item.id === campaign.id ? result.batch : item));
+      setDelayDrafts((current) => ({ ...current, [campaign.id]: { min: draft.min, max: draft.max } }));
+      onMessage("Delay updated. The current countdown is being recalculated immediately.");
+    } catch (error) { onError(error.message); }
+    finally { setBusyId(""); }
+  }
+
   async function controlCampaign(id, action) {
     setBusyId(id);
     try {
@@ -108,6 +131,16 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
                 {["queued", "sending", "paused", "waiting_next_batch"].includes(campaign.status) && <button className="danger-button" disabled={busyId === campaign.id} onClick={() => { if (window.confirm("Terminate this campaign? Remaining queued emails will be cancelled. An email already being sent may still finish. This cannot be undone.")) controlCampaign(campaign.id, "terminate"); }}>Terminate</button>}
               </div>
             </div>
+            {["queued", "sending", "paused"].includes(campaign.status) && <div className="campaign-live-delay">
+              <div><strong>Live sending delay</strong><small>Changing this resets the current wait immediately. Values are in seconds.</small></div>
+              <label>Minimum
+                <input type="number" min="0" max="86400" step="1" value={campaignDelayDraft(campaign).min} onChange={(event) => setDelayDrafts((current) => ({ ...current, [campaign.id]: { ...campaignDelayDraft(campaign), min: event.target.value } }))} />
+              </label>
+              <label>Maximum
+                <input type="number" min="0" max="86400" step="1" value={campaignDelayDraft(campaign).max} onChange={(event) => setDelayDrafts((current) => ({ ...current, [campaign.id]: { ...campaignDelayDraft(campaign), max: event.target.value } }))} />
+              </label>
+              <button className="primary-button" disabled={busyId === campaign.id} onClick={() => applyCampaignDelay(campaign)}>Apply new delay</button>
+            </div>}
             <div className="campaign-progress-summary"><strong>{campaign.completed || 0} / {campaign.total} processed</strong><strong>{percent}%</strong></div>
             <div className="queue-progress-track"><span style={{ width: percent + "%" }} /></div>
             <div className="campaign-metrics"><span>Queued <strong>{campaign.queued || 0}</strong></span><span>Sending <strong>{campaign.sending || 0}</strong></span><span>Sent <strong>{campaign.sent || 0}</strong></span><span>Failed <strong>{campaign.failed || 0}</strong></span><span>Cancelled <strong>{campaign.cancelled || 0}</strong></span></div>
