@@ -121,6 +121,20 @@ export async function createQueueBatchFromResolved(resolved, delayMs, sourceSche
 }
 export async function listQueueBatches() { return (await readJson(dataFiles.emailQueue)).map(summarize); }
 export async function getQueueBatch(id) { const batch = (await readJson(dataFiles.emailQueue)).find((item) => item.id === id); if (!batch) fail("Queue batch not found.", 404); return summarize(batch); }
+export async function updateQueueBatchMode(id, input = {}) {
+  const mode = input.batchMode;
+  if (!["automatic", "manual"].includes(mode)) fail("Batch progression mode must be automatic or manual.");
+  const now = new Date().toISOString();
+  const batch = await updateBatch(id, (current) => {
+    if (!["queued", "sending", "paused", "waiting_next_batch"].includes(current.status)) {
+      fail("Batch progression can only be changed for an active campaign.", 409);
+    }
+    const shouldResume = mode === "automatic" && current.status === "waiting_next_batch";
+    return { ...current, batchMode: mode, ...(shouldResume ? { status: "queued" } : {}), batchModeUpdatedAt: now, updatedAt: now };
+  });
+  if (mode === "automatic" && batch.status === "queued") runWorker();
+  return summarize(batch);
+}
 export async function updateQueueBatchDelay(id, input = {}) {
   const minSeconds = Number(input.delayMinSeconds);
   const maxSeconds = Number(input.delayMaxSeconds);
