@@ -81,6 +81,21 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
     const max = campaign.delayMode === "random" ? campaign.delayMaxMs : campaign.delayMs;
     return { min: Math.round((Number(min) || 0) / 1000), max: Math.round((Number(max ?? min) || 0) / 1000) };
   }
+  async function updateCampaignBatchMode(campaign, batchMode) {
+    setBusyId(campaign.id);
+    try {
+      const result = await request(`/api/email/queue/${campaign.id}/batch-mode`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batchMode })
+      });
+      setCampaigns((current) => current.map((item) => item.id === campaign.id ? result.batch : item));
+      onMessage(batchMode === "automatic"
+        ? "Automatic batch progression enabled. Waiting campaigns will continue automatically."
+        : "Manual batch progression enabled. MailPilot will wait for your approval after the current batch.");
+    } catch (error) { onError(error.message); }
+    finally { setBusyId(""); }
+  }
+
   async function applyCampaignDelay(campaign) {
     const draft = campaignDelayDraft(campaign);
     setBusyId(campaign.id);
@@ -131,6 +146,16 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
                 {["queued", "sending", "paused", "waiting_next_batch"].includes(campaign.status) && <button className="danger-button" disabled={busyId === campaign.id} onClick={() => { if (window.confirm("Terminate this campaign? Remaining queued emails will be cancelled. An email already being sent may still finish. This cannot be undone.")) controlCampaign(campaign.id, "terminate"); }}>Terminate</button>}
               </div>
             </div>
+            {["queued", "sending", "paused", "waiting_next_batch"].includes(campaign.status) && <div className="campaign-live-batch-mode">
+              <div><strong>Batch progression</strong><small>Choose whether the next batch starts automatically or waits for your approval.</small></div>
+              <label>Execution mode
+                <select value={campaign.batchMode || "automatic"} disabled={busyId === campaign.id} onChange={(event) => updateCampaignBatchMode(campaign, event.target.value)}>
+                  <option value="automatic">Automatic</option>
+                  <option value="manual">Manual</option>
+                </select>
+              </label>
+              <span className="campaign-batch-mode-hint">{campaign.batchMode === "manual" ? "Manual: waits for you after each batch." : "Automatic: starts the next batch when the current one finishes."}</span>
+            </div>}
             {["queued", "sending", "paused"].includes(campaign.status) && <div className="campaign-live-delay">
               <div><strong>Live sending delay</strong><small>Changing this resets the current wait immediately. Values are in seconds.</small></div>
               <label>Minimum
