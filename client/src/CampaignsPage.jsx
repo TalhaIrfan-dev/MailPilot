@@ -19,6 +19,8 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
   const [groupMode, setGroupMode] = useState("create");
   const [groupName, setGroupName] = useState("");
   const [groupId, setGroupId] = useState("");
+  const [messageDialog, setMessageDialog] = useState(null);
+  const [messageDraft, setMessageDraft] = useState({ subject: "", body: "" });
 
   const refreshCampaigns = useCallback(async () => {
     try {
@@ -65,6 +67,26 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
       batchMode: campaign.batchMode || "automatic"
     });
   }
+  function openMessageEditor(campaign) {
+    setMessageDraft({ subject: campaign.subject || "", body: campaign.body || "" });
+    setMessageDialog({ id: campaign.id, title: campaign.subject || "Untitled campaign" });
+  }
+  async function saveCampaignMessage(event) {
+    event.preventDefault();
+    if (!messageDialog) return;
+    setBusyId(messageDialog.id);
+    try {
+      const result = await request(`/api/email/queue/${messageDialog.id}/message`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(messageDraft)
+      });
+      setCampaigns((current) => current.map((item) => item.id === messageDialog.id ? result.batch : item));
+      setMessageDialog(null);
+      onMessage("Campaign message updated. The email currently being transmitted remains unchanged; all remaining queued recipients will receive the revised message.");
+    } catch (error) { onError(error.message); }
+    finally { setBusyId(""); }
+  }
+
   async function createFailedGroup(campaign, items) {
     const ids = [...new Set(items.map((item) => item.recipientId || item.recipient?.id).filter(Boolean))];
     if (!ids.length) { onError("No valid failed recipients are available for this group."); return; }
@@ -163,6 +185,7 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
               <div className="campaign-card-actions">
                 <span className={"campaign-state " + campaign.status}>{String(campaign.status || "unknown").replaceAll("_", " ")}</span>
                 {["queued", "sending"].includes(campaign.status) && <button className="secondary-button" disabled={busyId === campaign.id} onClick={() => controlCampaign(campaign.id, "pause")}>Pause</button>}
+                {["queued", "sending", "paused", "waiting_next_batch"].includes(campaign.status) && <button className="secondary-button" disabled={busyId === campaign.id} onClick={() => openMessageEditor(campaign)}>Edit message</button>}
                 {campaign.status === "paused" && <button className="primary-button" disabled={busyId === campaign.id} onClick={() => controlCampaign(campaign.id, "resume")}>Resume</button>}
                 {campaign.status === "waiting_next_batch" && <button className="primary-button" disabled={busyId === campaign.id} onClick={() => controlCampaign(campaign.id, "next")}>Start batch {Number(campaign.currentBatchNumber || 1) + 1}</button>}
                 {["queued", "sending", "paused", "waiting_next_batch"].includes(campaign.status) && <button className="danger-button" disabled={busyId === campaign.id} onClick={() => { if (window.confirm("Terminate this campaign? Remaining queued emails will be cancelled. An email already being sent may still finish. This cannot be undone.")) controlCampaign(campaign.id, "terminate"); }}>Terminate</button>}
@@ -223,6 +246,16 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
           </section>
         );
       })}
+
+      {messageDialog && <div className="modal-backdrop">
+        <form className="recipient-form panel failed-group-dialog campaign-message-dialog" onSubmit={saveCampaignMessage}>
+          <div className="form-heading"><div><div className="eyebrow">LIVE CAMPAIGN EDITOR</div><h3>Edit campaign email</h3><p>Changes apply to recipients that have not started sending yet.</p></div><button type="button" className="icon-button" onClick={() => setMessageDialog(null)}>×</button></div>
+          <label>Subject *<input required value={messageDraft.subject} onChange={(event) => setMessageDraft((current) => ({ ...current, subject: event.target.value }))} /></label>
+          <label>Message *<textarea required rows="12" value={messageDraft.body} onChange={(event) => setMessageDraft((current) => ({ ...current, body: event.target.value }))} /></label>
+          <p className="muted-note">An email already being transmitted will finish with its original content. The revised subject and message will be used for the remaining queued recipients. You can also pause the campaign, edit it here, and resume later.</p>
+          <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setMessageDialog(null)}>Cancel</button><button className="primary-button" disabled={busyId === messageDialog.id || !messageDraft.subject.trim() || !messageDraft.body.trim()}>{busyId === messageDialog.id ? "Saving..." : "Save changes"}</button></div>
+        </form>
+      </div>}
 
       {groupDialog && <div className="modal-backdrop">
         <form className="recipient-form panel failed-group-dialog" onSubmit={saveFailedGroup}>
