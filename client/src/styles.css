@@ -367,3 +367,13 @@ td strong { font-size: 11px; }
 .campaign-live-delay label{display:grid;gap:5px;color:var(--muted);font-size:9px;font-weight:700}
 .campaign-live-delay input{width:100px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:11px 'DM Sans',sans-serif}
 @media(max-width:520px){.campaign-live-delay{align-items:stretch}.campaign-live-delay label,.campaign-live-delay input{width:100%}}
+
+
+/* Runtime batch progression control */
+.campaign-live-batch-mode{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:9px;background:var(--page)}
+.campaign-live-batch-mode>div{display:grid;gap:4px;flex:1 1 220px}
+.campaign-live-batch-mode>div strong{font-size:11px;color:var(--text)}
+.campaign-live-batch-mode>div small,.campaign-batch-mode-hint{font-size:9px;color:var(--muted);line-height:1.5}
+.campaign-live-batch-mode label{display:grid;gap:5px;color:var(--muted);font-size:9px;font-weight:700}
+.campaign-live-batch-mode select{min-width:150px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:11px 'DM Sans',sans-serif}
+@media(max-width:520px){.campaign-live-batch-mode{align-items:stretch}.campaign-live-batch-mode label,.campaign-live-batch-mode select{width:100%}}
