@@ -55,7 +55,16 @@ async function runWorker() {
   try {
     while (true) {
       const batches = await readJson(dataFiles.emailQueue);
-      const batch = batches.find((item) => item.status === "queued" || item.status === "sending");
+      // Keep campaign execution FIFO even though new campaigns are stored at the front
+      // for newest-first display. This prevents a newly created campaign from
+      // preempting an older campaign between recipients.
+      const batch = batches
+        .filter((item) => item.status === "queued" || item.status === "sending")
+        .sort((a, b) => {
+          const aCreated = Date.parse(a.createdAt || "") || 0;
+          const bCreated = Date.parse(b.createdAt || "") || 0;
+          return aCreated - bCreated;
+        })[0];
       if (!batch) break;
       if (batch.status === "paused") continue;
       const activeBatchNumber = Number(batch.currentBatchNumber) || 1;
