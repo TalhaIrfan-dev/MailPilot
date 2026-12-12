@@ -78,7 +78,14 @@ async function runWorker() {
       await updateBatch(batch.id, (current) => current.status === "terminated" ? current : ({ ...current, status: "sending", items: current.items.map((item) => item.id === next.id ? { ...item, status: "sending", startedAt: new Date().toISOString() } : item) }));
       const beforeSend = (await readJson(dataFiles.emailQueue)).find((item) => item.id === batch.id);
       if (beforeSend?.status === "terminated" || beforeSend?.items.find((item) => item.id === next.id)?.status !== "sending") break;
-      const result = await sendQueuedMessage(batch.id, next.recipient, batch.subject, batch.body, batch.attachments);
+      if (beforeSend?.status === "paused") {
+        await updateBatch(batch.id, (current) => ({ ...current, items: current.items.map((item) => item.id === next.id && item.status === "sending" ? { ...item, status: "queued", startedAt: null } : item), status: "paused", updatedAt: new Date().toISOString() }));
+        break;
+      }
+      // Snapshot the latest saved message immediately before sending. Edits never
+      // change an email already in flight, but apply to every recipient still queued.
+      const messageSnapshot = { subject: beforeSend.subject, body: beforeSend.body, attachments: beforeSend.attachments };
+      const result = await sendQueuedMessage(batch.id, next.recipient, messageSnapshot.subject, messageSnapshot.body, messageSnapshot.attachments);
       await updateJson(dataFiles.emailHistory, (history) => [result, ...history]);
       await recordRecipientOutreach(result);
       await updateBatch(batch.id, (current) => {
@@ -130,6 +137,24 @@ export async function createQueueBatchFromResolved(resolved, delayMs, sourceSche
 }
 export async function listQueueBatches() { return (await readJson(dataFiles.emailQueue)).map(summarize); }
 export async function getQueueBatch(id) { const batch = (await readJson(dataFiles.emailQueue)).find((item) => item.id === id); if (!batch) fail("Queue batch not found.", 404); return summarize(batch); }
+export async function updateQueueBatchMessage(id, input = {}) {
+  if (typeof input.subject !== "string" || !input.subject.trim()) fail("Email subject is required.");
+  if (typeof input.body !== "string" || !input.body.trim()) fail("Email message is required.");
+  const now = new Date().toISOString();
+  const batch = await updateBatch(id, (current) => {
+    if (!["queued", "sending", "paused", "waiting_next_batch"].includes(current.status)) {
+      fail("Only an active campaign can be edited.", 409);
+    }
+    const messageVersions = [...(current.messageVersions || []), {
+      version: (current.messageVersions || []).length + 1,
+      subject: current.subject || "",
+      body: current.body || "",
+      changedAt: now
+    }];
+    return { ...current, subject: input.subject.trim(), body: input.body, messageVersions, messageUpdatedAt: now, updatedAt: now };
+  });
+  return summarize(batch);
+}
 export async function updateQueueBatchMode(id, input = {}) {
   const mode = input.batchMode;
   if (!["automatic", "manual"].includes(mode)) fail("Batch progression mode must be automatic or manual.");
