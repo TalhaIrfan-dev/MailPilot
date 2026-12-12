@@ -99,7 +99,8 @@ export async function removeAllRecipients() {
 
 export async function importRecipients(rows, options = {}) {
   const groupName = String(options.groupName || "").trim();
-  if (options.createGroup) {
+  const groupMode = options.groupMode || (options.createGroup ? "create" : "none");
+  if (groupMode === "create" || options.createGroup) {
     if (!groupName) { const error = new Error("Enter a name for the import group."); error.statusCode = 400; throw error; }
     const groups = await readJson(dataFiles.groups);
     if (groups.some((group) => group.name.toLowerCase() === groupName.toLowerCase())) {
@@ -108,6 +109,10 @@ export async function importRecipients(rows, options = {}) {
     if (!["all", "new", "existing"].includes(options.groupScope || "all")) {
       const error = new Error("Choose valid group membership."); error.statusCode = 400; throw error;
     }
+  } else if (groupMode === "existing") {
+    const groups = await readJson(dataFiles.groups);
+    if (!groups.some((group) => group.id === cleanText(options.groupId))) { const error = new Error("Select a valid existing group."); error.statusCode = 400; throw error; }
+    if (!["all", "new", "existing"].includes(options.groupScope || "all")) { const error = new Error("Choose valid group membership."); error.statusCode = 400; throw error; }
   }
   const now = new Date().toISOString();
   const emailHistory = await readJson(dataFiles.emailHistory);
@@ -157,7 +162,8 @@ export async function importRecipients(rows, options = {}) {
   };
   await updateJson(dataFiles.imports, (imports) => [importRecord, ...imports]);
 
-  if (options.createGroup && String(options.groupName || "").trim()) {
+  const groupMode = options.groupMode || (options.createGroup ? "create" : "none");
+  if (groupMode === "create" && groupName) {
     const scope = options.groupScope || "all";
     const memberIds = scope === "new" ? result.newRecipientIds : scope === "existing" ? result.existingRecipientIds : importRecord.recipientIds;
     await updateJson(dataFiles.groups, (groups) => {
@@ -166,6 +172,20 @@ export async function importRecipients(rows, options = {}) {
     });
     result.groupCreated = true;
     result.groupName = groupName;
+    result.groupRecipientCount = memberIds.length;
+  } else if (groupMode === "existing") {
+    const scope = options.groupScope || "all";
+    const memberIds = scope === "new" ? result.newRecipientIds : scope === "existing" ? result.existingRecipientIds : importRecord.recipientIds;
+    let targetGroup;
+    await updateJson(dataFiles.groups, (groups) => {
+      targetGroup = groups.find((group) => group.id === cleanText(options.groupId));
+      if (!targetGroup) { const error = new Error("The selected group no longer exists."); error.statusCode = 404; throw error; }
+      targetGroup.recipientIds = [...new Set([...(targetGroup.recipientIds || []), ...memberIds])];
+      targetGroup.updatedAt = now;
+      return groups;
+    });
+    result.groupUpdated = true;
+    result.groupName = targetGroup.name;
     result.groupRecipientCount = memberIds.length;
   } else result.groupCreated = false;
 
