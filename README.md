@@ -485,3 +485,7 @@ Primary email is the unique matching key. Backup email is stored as an alternate
 ### Live campaign delay control
 
 The Campaigns page lets you change the minimum and maximum sending delay (in seconds) while a campaign is queued, sending, or paused. Applying a new range immediately recalculates the active waiting countdown; an email already in progress is not interrupted. The range is saved with the campaign (whole seconds, maximum 24 hours).
+
+### Runtime batch progression
+
+On the Campaigns page, switch an active campaign between **Automatic** and **Manual** batch progression. Automatic mode starts the next batch when the current batch finishes. Manual mode pauses at the batch boundary until **Start batch** is selected. The mode can be changed while a campaign is queued, sending, paused, or waiting for the next batch.
