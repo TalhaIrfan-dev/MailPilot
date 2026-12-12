@@ -84,6 +84,8 @@ router.post("/import", async (request, response, next) => {
     const result = await importRecipients(mappedRows, {
       fileName: request.body.fileName,
       createGroup: request.body.createGroup === true,
+      groupMode: request.body.groupMode,
+      groupId: request.body.groupId,
       groupName: request.body.groupName,
       groupScope: request.body.groupScope
     });
