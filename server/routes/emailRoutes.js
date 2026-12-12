@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { getEmailBatches, getEmailHistory, sendIndividualEmails } from "../services/emailService.js";
-import { createQueueBatch, getQueueBatch, listQueueBatches, pauseQueueBatch, resumeQueueBatch, startNextQueueBatch, terminateQueueBatch } from "../services/emailQueueService.js";
+import { createQueueBatch, getQueueBatch, listQueueBatches, pauseQueueBatch, resumeQueueBatch, startNextQueueBatch, terminateQueueBatch, updateQueueBatchDelay } from "../services/emailQueueService.js";
 import { cancelScheduledEmail, createScheduledEmail, getScheduledEmail, listScheduledEmails } from "../services/scheduledEmailService.js";
 
 const router = Router();
@@ -20,6 +20,10 @@ router.get("/queue", async (_req, res, next) => {
 });
 router.get("/queue/:id", async (req, res, next) => {
   try { res.json({ success: true, batch: await getQueueBatch(req.params.id) }); }
+  catch (error) { next(error); }
+});
+router.patch("/queue/:id/delay", async (req, res, next) => {
+  try { res.json({ success: true, batch: await updateQueueBatchDelay(req.params.id, req.body || {}) }); }
   catch (error) { next(error); }
 });
 router.post("/queue/:id/pause", async (req, res, next) => {
