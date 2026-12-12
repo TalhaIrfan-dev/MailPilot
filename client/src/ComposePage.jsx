@@ -40,6 +40,7 @@ export default function ComposePage({ onMessage, onError, recoveryDraft, onRecov
   const [scheduledAt, setScheduledAt] = useState("");
   const [scheduledEmails, setScheduledEmails] = useState([]);
   const [scheduleBusy, setScheduleBusy] = useState(false);
+  const [sourceCampaignId, setSourceCampaignId] = useState(null);
 
   async function refreshLists() {
     const [r, g, t, d, a] = await Promise.all([
@@ -54,6 +55,7 @@ export default function ComposePage({ onMessage, onError, recoveryDraft, onRecov
 
   useEffect(() => {
     if (!recoveryDraft) return;
+    setSourceCampaignId(recoveryDraft.campaignId || null);
     setSubject(recoveryDraft.subject || "");
     setBody(recoveryDraft.body || "");
     setRecipientIds(recoveryDraft.recipientIds || []);
@@ -125,7 +127,7 @@ export default function ComposePage({ onMessage, onError, recoveryDraft, onRecov
     try {
       const result = await request("/api/email/queue", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds, batchMode, sourceCampaignId: recoveryDraft?.campaignId || null })
+        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds, batchMode, sourceCampaignId })
       });
       onMessage(result.batch.testMode ? `Campaign created with ${result.batch.batchCount || 1} batch(es). Test mode will simulate delivery; no real email will be sent.` : `Campaign added to the queue in ${result.batch.batchCount || 1} batch(es).`);
     } catch (error) { onError(error.message); }
