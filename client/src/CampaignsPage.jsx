@@ -8,10 +8,11 @@ async function request(path, options = {}) {
   return data;
 }
 
-export default function CampaignsPage({ onError, onMessage }) {
+export default function CampaignsPage({ onError, onMessage, onRetry }) {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
+  const [selectedFailed, setSelectedFailed] = useState({});
 
   const refreshCampaigns = useCallback(async () => {
     try {
@@ -34,6 +35,43 @@ export default function CampaignsPage({ onError, onMessage }) {
     const timer = window.setInterval(refreshCampaigns, 2000);
     return () => window.clearInterval(timer);
   }, [campaigns, refreshCampaigns]);
+
+
+  function failedItems(campaign) {
+    return (campaign.items || []).filter((item) => item.status === "failed");
+  }
+  function toggleFailed(campaignId, recipientId, checked) {
+    setSelectedFailed((current) => {
+      const next = new Set(current[campaignId] || []);
+      if (checked) next.add(recipientId); else next.delete(recipientId);
+      return { ...current, [campaignId]: [...next] };
+    });
+  }
+  function retryRecipients(campaign, items) {
+    const ids = [...new Set(items.map((item) => item.recipientId || item.recipient?.id).filter(Boolean))];
+    if (!ids.length) { onError("No valid failed recipients are available to retry."); return; }
+    onRetry({
+      campaignId: campaign.id,
+      subject: campaign.subject || "",
+      body: campaign.body || "",
+      recipientIds: ids,
+      attachmentIds: (campaign.attachments || []).map((item) => typeof item === "string" ? item : item.id).filter(Boolean),
+      batchMode: campaign.batchMode || "automatic"
+    });
+  }
+  async function createFailedGroup(campaign, items) {
+    const ids = [...new Set(items.map((item) => item.recipientId || item.recipient?.id).filter(Boolean))];
+    if (!ids.length) { onError("No valid failed recipients are available for this group."); return; }
+    const name = window.prompt("Enter a name for this group:", "Failed - " + (campaign.subject || "Campaign").slice(0, 60));
+    if (!name?.trim()) return;
+    setBusyId(campaign.id);
+    try {
+      const created = await request("/api/groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), description: "Failed recipients from campaign: " + (campaign.subject || campaign.id) }) });
+      await request("/api/groups/" + created.group.id + "/recipients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipientIds: ids }) });
+      onMessage("Group created with " + ids.length + " failed recipient(s).");
+    } catch (error) { onError(error.message); }
+    finally { setBusyId(""); }
+  }
 
   async function controlCampaign(id, action) {
     setBusyId(id);
@@ -77,10 +115,31 @@ export default function CampaignsPage({ onError, onMessage }) {
               <div className="campaign-batch-heading"><strong>{campaign.batchCount || campaign.batchGroups?.length || 1} batch(es)</strong><small>{campaign.batchMode === "manual" ? "Manual batch progression" : "Automatic batch progression"} · Up to {campaign.batchSize || 100} per batch</small></div>
               {(campaign.batchGroups || []).map((group) => <div className="campaign-batch-row" key={group.number}><span><strong>Batch {group.number}</strong><small>Recipients {group.start}–{group.end}</small></span><span>{group.completed}/{group.total} processed</span><span className={"queue-status " + group.status}>{String(group.status).replaceAll("_", " ")}</span></div>)}
             </div>
+            <>
+            {failedItems(campaign).length > 0 && <div className="campaign-recovery-actions">
+              <strong>{failedItems(campaign).length} failed recipient(s) can be recovered</strong>
+              <div className="campaign-card-actions">
+                <button className="primary-button" onClick={() => retryRecipients(campaign, failedItems(campaign))}>Review &amp; retry all failed</button>
+                <button className="secondary-button" disabled={busyId === campaign.id} onClick={() => createFailedGroup(campaign, failedItems(campaign))}>Create group from all failed</button>
+              </div>
+            </div>}
             <details className="campaign-recipient-details">
               <summary>Recipient results <span>{campaign.items?.length || 0} recipients</span></summary>
+              {failedItems(campaign).length > 0 && <div className="campaign-recovery-actions">
+                <strong>Select failed recipients</strong>
+                <div className="queue-results">{failedItems(campaign).map((item) => {
+                  const recipientId = item.recipientId || item.recipient?.id;
+                  const checked = (selectedFailed[campaign.id] || []).includes(recipientId);
+                  return <label className="queue-result-row" key={item.id}><input type="checkbox" checked={checked} disabled={!recipientId} onChange={(event) => toggleFailed(campaign.id, recipientId, event.target.checked)} /><span className={"queue-status " + item.status}>{item.status}</span><span>{item.recipientName || item.recipientEmail}</span><small>{item.error || item.recipientEmail}</small></label>;
+                })}</div>
+                <div className="campaign-card-actions">
+                  <button className="primary-button" disabled={!(selectedFailed[campaign.id] || []).length} onClick={() => retryRecipients(campaign, failedItems(campaign).filter((item) => (selectedFailed[campaign.id] || []).includes(item.recipientId || item.recipient?.id)))}>Review &amp; retry selected</button>
+                  <button className="secondary-button" disabled={busyId === campaign.id || !(selectedFailed[campaign.id] || []).length} onClick={() => createFailedGroup(campaign, failedItems(campaign).filter((item) => (selectedFailed[campaign.id] || []).includes(item.recipientId || item.recipient?.id)))}>Create group from selected</button>
+                </div>
+              </div>}
               <div className="queue-results">{campaign.items?.map((item) => <div className="queue-result-row" key={item.id}><span className={"queue-status " + item.status}>{item.status}</span><span>{item.recipientName || item.recipientEmail}</span><small>{item.error || item.recipientEmail}</small></div>)}</div>
             </details>
+            </>
           </section>
         );
       })}
