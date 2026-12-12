@@ -282,6 +282,7 @@ Supported placeholders:
 | `{{name}}` | Ayesha Khan |
 | `{{email}}` | ayesha@example.com |
 | `{{organization}}` | Example University |
+| `{{country}}` | Pakistan |
 
 For example, write `Dear {{name}},` in the body. Each recipient's message will use their own name.
 
