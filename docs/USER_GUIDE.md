@@ -306,3 +306,9 @@ Real SMTP send attempts update outreach metadata. JSON test-mode simulations do 
 ### Delete all contacts
 
 Use **Delete All Contacts** on the Recipients page to clear the directory. MailPilot asks for confirmation and reports the number of contacts to be removed. Existing group records are retained but emptied. Campaign/email history and import history are preserved. This action cannot be undone; back up `server/data/` before confirming. Because the directory is empty afterward, a contact imported again later will be classified as new.
+
+## Change a campaign's delay while it is running
+
+Open **Campaigns** and find a queued, sending, or paused campaign. In its **Live sending delay** panel, enter the minimum and maximum delay in whole seconds, then select **Apply new delay**. The minimum must not exceed the maximum; the maximum is 24 hours.
+
+Applying a change immediately recalculates an active waiting countdown using a newly randomized value from the updated range. An email already being sent is not interrupted. The updated delay range is stored with the campaign.
