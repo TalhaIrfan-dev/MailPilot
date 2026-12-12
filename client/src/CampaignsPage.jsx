@@ -14,6 +14,11 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
   const [busyId, setBusyId] = useState("");
   const [selectedFailed, setSelectedFailed] = useState({});
   const [delayDrafts, setDelayDrafts] = useState({});
+  const [groupDialog, setGroupDialog] = useState(null);
+  const [groupOptions, setGroupOptions] = useState([]);
+  const [groupMode, setGroupMode] = useState("create");
+  const [groupName, setGroupName] = useState("");
+  const [groupId, setGroupId] = useState("");
 
   const refreshCampaigns = useCallback(async () => {
     try {
@@ -63,13 +68,30 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
   async function createFailedGroup(campaign, items) {
     const ids = [...new Set(items.map((item) => item.recipientId || item.recipient?.id).filter(Boolean))];
     if (!ids.length) { onError("No valid failed recipients are available for this group."); return; }
-    const name = window.prompt("Enter a name for this group:", "Failed - " + (campaign.subject || "Campaign").slice(0, 60));
-    if (!name?.trim()) return;
-    setBusyId(campaign.id);
     try {
-      const created = await request("/api/groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim(), description: "Failed recipients from campaign: " + (campaign.subject || campaign.id) }) });
-      await request("/api/groups/" + created.group.id + "/recipients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipientIds: ids }) });
-      onMessage("Group created with " + ids.length + " failed recipient(s).");
+      const data = await request("/api/groups");
+      setGroupOptions(data.groups || []);
+      setGroupId(data.groups?.[0]?.id || "");
+      setGroupName("Failed - " + (campaign.subject || "Campaign").slice(0, 60));
+      setGroupMode("create");
+      setGroupDialog({ campaignId: campaign.id, recipientIds: ids, subject: campaign.subject || campaign.id });
+    } catch (error) { onError(error.message); }
+  }
+  async function saveFailedGroup(event) {
+    event.preventDefault();
+    if (!groupDialog) return;
+    setBusyId(groupDialog.campaignId);
+    try {
+      let targetId = groupId;
+      let targetName = groupOptions.find((group) => group.id === groupId)?.name || "";
+      if (groupMode === "create") {
+        const created = await request("/api/groups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: groupName.trim(), description: "Failed recipients from campaign: " + groupDialog.subject }) });
+        targetId = created.group.id;
+        targetName = created.group.name;
+      }
+      await request("/api/groups/" + targetId + "/recipients", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ recipientIds: groupDialog.recipientIds }) });
+      onMessage("Added " + groupDialog.recipientIds.length + " failed recipient(s) to group \"" + targetName + "\".");
+      setGroupDialog(null);
     } catch (error) { onError(error.message); }
     finally { setBusyId(""); }
   }
@@ -178,7 +200,7 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
               <strong>{failedItems(campaign).length} failed recipient(s) can be recovered</strong>
               <div className="campaign-card-actions">
                 <button className="primary-button" onClick={() => retryRecipients(campaign, failedItems(campaign))}>Review &amp; retry all failed</button>
-                <button className="secondary-button" disabled={busyId === campaign.id} onClick={() => createFailedGroup(campaign, failedItems(campaign))}>Create group from all failed</button>
+                <button className="secondary-button" disabled={busyId === campaign.id} onClick={() => createFailedGroup(campaign, failedItems(campaign))}>Add all failed to group</button>
               </div>
             </div>}
             <details className="campaign-recipient-details">
@@ -192,7 +214,7 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
                 })}</div>
                 <div className="campaign-card-actions">
                   <button className="primary-button" disabled={!(selectedFailed[campaign.id] || []).length} onClick={() => retryRecipients(campaign, failedItems(campaign).filter((item) => (selectedFailed[campaign.id] || []).includes(item.recipientId || item.recipient?.id)))}>Review &amp; retry selected</button>
-                  <button className="secondary-button" disabled={busyId === campaign.id || !(selectedFailed[campaign.id] || []).length} onClick={() => createFailedGroup(campaign, failedItems(campaign).filter((item) => (selectedFailed[campaign.id] || []).includes(item.recipientId || item.recipient?.id)))}>Create group from selected</button>
+                  <button className="secondary-button" disabled={busyId === campaign.id || !(selectedFailed[campaign.id] || []).length} onClick={() => createFailedGroup(campaign, failedItems(campaign).filter((item) => (selectedFailed[campaign.id] || []).includes(item.recipientId || item.recipient?.id)))}>Add selected to group</button>
                 </div>
               </div>}
               <div className="queue-results">{campaign.items?.map((item) => <div className="queue-result-row" key={item.id}><span className={"queue-status " + item.status}>{item.status}</span><span>{item.recipientName || item.recipientEmail}</span><small>{item.error || item.recipientEmail}</small></div>)}</div>
@@ -201,6 +223,18 @@ export default function CampaignsPage({ onError, onMessage, onRetry }) {
           </section>
         );
       })}
+
+      {groupDialog && <div className="modal-backdrop">
+        <form className="recipient-form panel failed-group-dialog" onSubmit={saveFailedGroup}>
+          <div className="form-heading"><div><div className="eyebrow">FAILED RECIPIENTS</div><h3>Add failed recipients to a group</h3><p>{groupDialog.recipientIds.length} failed recipient(s) selected.</p></div><button type="button" className="icon-button" onClick={() => setGroupDialog(null)}>×</button></div>
+          <div className="form-grid">
+            <label>Group action<select value={groupMode} onChange={(event) => setGroupMode(event.target.value)}><option value="create">Create a new group</option><option value="existing">Add to an existing group</option></select></label>
+            {groupMode === "create" ? <label>New group name *<input required value={groupName} onChange={(event) => setGroupName(event.target.value)} placeholder="e.g. Failed recipients - Campaign" /></label> : <label>Existing group *<select required value={groupId} onChange={(event) => setGroupId(event.target.value)}><option value="">Choose a group</option>{groupOptions.map((group) => <option key={group.id} value={group.id}>{group.name} · {group.recipientCount} contacts</option>)}</select></label>}
+          </div>
+          {groupMode === "existing" && !groupOptions.length && <p className="muted-note">There are no groups yet. Switch to create a new group first.</p>}
+          <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setGroupDialog(null)}>Cancel</button><button className="primary-button" disabled={busyId === groupDialog.campaignId || (groupMode === "create" ? !groupName.trim() : !groupId)}>{busyId === groupDialog.campaignId ? "Saving..." : groupMode === "create" ? "Create group and add" : "Add to selected group"}</button></div>
+        </form>
+      </div>}
     </div>
   );
 }
