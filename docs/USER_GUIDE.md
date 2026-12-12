@@ -115,7 +115,7 @@ Kind regards,
 Your Name
 ```
 
-MailPilot prepares an individual message for each selected recipient. Review the preview and message content before sending.
+If a contact has no country value, `{{country}}` is replaced with an empty string. MailPilot prepares an individual message for each selected recipient. Review the preview and message content before sending.
 
 ## 6. Save drafts and templates
 
