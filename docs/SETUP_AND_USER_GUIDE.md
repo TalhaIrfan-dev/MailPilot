@@ -238,7 +238,7 @@ To import a spreadsheet:
 2. Include a column containing each person's name and another containing their email address.
 3. Open **Recipients** and click **Import Excel**.
 4. Select your file.
-5. Review the preview and map the source columns to Name, Email, Backup Email, Organization, Category, and Notes where those columns are present.
+5. Review the preview and map the source columns to Name, Email, Backup Email, Organization, Country, Category, and Notes where those columns are present.
 6. Click the import button.
 7. Review the import summary. Duplicate email addresses and invalid rows are skipped.
 
