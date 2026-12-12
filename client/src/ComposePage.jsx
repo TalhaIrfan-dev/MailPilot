@@ -15,7 +15,7 @@ function previewText(value, recipient) {
     .replace(/{{\s*country\s*}}/gi, recipient?.country || "");
 }
 
-export default function ComposePage({ onMessage, onError }) {
+export default function ComposePage({ onMessage, onError, recoveryDraft, onRecoveryLoaded }) {
   const [recipients, setRecipients] = useState([]);
   const [groups, setGroups] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -51,6 +51,19 @@ export default function ComposePage({ onMessage, onError }) {
   useEffect(() => {
     refreshLists().catch((error) => onError(error.message));
   }, []);
+
+  useEffect(() => {
+    if (!recoveryDraft) return;
+    setSubject(recoveryDraft.subject || "");
+    setBody(recoveryDraft.body || "");
+    setRecipientIds(recoveryDraft.recipientIds || []);
+    setGroupIds([]);
+    setAttachmentIds(recoveryDraft.attachmentIds || []);
+    setBatchMode(recoveryDraft.batchMode || "automatic");
+    setDraftId(null);
+    setDraftWarning("Retry review: only the selected failed recipients are included. Check recipients, message, and attachments before sending.");
+    onRecoveryLoaded?.();
+  }, [recoveryDraft]);
 
   async function refreshContacts() {
     try {
@@ -112,7 +125,7 @@ export default function ComposePage({ onMessage, onError }) {
     try {
       const result = await request("/api/email/queue", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds, batchMode })
+        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds, batchMode, sourceCampaignId: recoveryDraft?.campaignId || null })
       });
       onMessage(result.batch.testMode ? `Campaign created with ${result.batch.batchCount || 1} batch(es). Test mode will simulate delivery; no real email will be sent.` : `Campaign added to the queue in ${result.batch.batchCount || 1} batch(es).`);
     } catch (error) { onError(error.message); }
