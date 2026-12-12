@@ -377,3 +377,22 @@ td strong { font-size: 11px; }
 .campaign-live-batch-mode label{display:grid;gap:5px;color:var(--muted);font-size:9px;font-weight:700}
 .campaign-live-batch-mode select{min-width:150px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:11px 'DM Sans',sans-serif}
 @media(max-width:520px){.campaign-live-batch-mode{align-items:stretch}.campaign-live-batch-mode label,.campaign-live-batch-mode select{width:100%}}
+
+
+/* Failed-recipient group selection dialog */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.48);
+}
+.failed-group-dialog {
+  width: min(620px, 100%);
+  max-height: min(90vh, 720px);
+  overflow-y: auto;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+}
