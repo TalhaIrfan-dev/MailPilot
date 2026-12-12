@@ -259,6 +259,7 @@ Provide the correct SMTP host, port, TLS configuration, account credentials, and
 - Duplicate recipient targets are removed.
 - Messages are processed sequentially with either a fixed interval or an independently randomized interval configured in Settings. Randomized mode uses inclusive minimum and maximum whole-number bounds in seconds, minutes, or hours (up to 24 hours). Each gap between messages gets its own random delay; the final message has no following delay.
 - Campaign progress, batch summaries, and individual recipient outcomes are shown on the separate **Campaigns** page.
+- Failed recipients can be selected for recovery: review and retry all or selected failures in Compose, or create a reusable group from all or selected failures. Retries open in Compose for review and do not automatically resend successful recipients.
 - Choose **Automatic** progression to continue to the next batch when the current batch completes, or **Manual** progression to wait for you to start each next batch.
 - Active campaigns can be paused and resumed. A campaign can also be terminated; remaining queued recipients are cancelled.
 - An email already being sent may still finish after termination. Emails already sent cannot be recalled.
