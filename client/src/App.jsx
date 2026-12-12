@@ -125,12 +125,19 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form)
       });
+      const wasEditing = Boolean(editingId);
       setShowForm(false);
       setForm(emptyForm);
       setEditingId(null);
-      await loadRecipients("");
+      // A manually added contact is classified as Existing, so clear filters
+      // that could hide it (especially the "New" import-status filter).
       setSearch("");
-      setMessage(editingId ? "Recipient updated." : "Recipient added.");
+      setImportStatusFilter("all");
+      setOutreachFilter("all");
+      setCountryFilter("");
+      const refreshed = await apiRequest("/api/recipients");
+      setRecipients(refreshed.recipients || []);
+      setMessage(wasEditing ? "Recipient updated." : "Recipient added.");
     } catch (e) {
       setError(e.message);
     } finally {
