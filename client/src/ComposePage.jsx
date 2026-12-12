@@ -52,6 +52,16 @@ export default function ComposePage({ onMessage, onError }) {
     refreshLists().catch((error) => onError(error.message));
   }, []);
 
+  async function refreshContacts() {
+    try {
+      const data = await request("/api/recipients");
+      setRecipients(data.recipients || []);
+      onMessage("Contact list refreshed.");
+    } catch (error) {
+      onError(error.message);
+    }
+  }
+
   const selectedRecipients = useMemo(() => {
     const ids = new Set(recipientIds);
     groups.filter((group) => groupIds.includes(group.id)).forEach((group) => {
@@ -62,7 +72,7 @@ export default function ComposePage({ onMessage, onError }) {
   const filteredRecipients = useMemo(() => {
     const term = recipientSearch.trim().toLowerCase();
     if (!term) return recipients;
-    return recipients.filter((item) => [item.name, item.email, item.organization].some((value) => String(value || "").toLowerCase().includes(term)));
+    return recipients.filter((item) => [item.name, item.email, item.backupEmail, item.organization, item.country, item.category, item.notes].some((value) => String(value || "").toLowerCase().includes(term)));
   }, [recipients, recipientSearch]);
   const allRecipientsSelected = recipients.length > 0 && recipients.every((item) => recipientIds.includes(item.id));
   const previewRecipient = recipients.find((item) => item.id === previewRecipientId) || selectedRecipients[0] || null;
@@ -211,7 +221,7 @@ export default function ComposePage({ onMessage, onError }) {
           </div>
           <div className="compose-field"><div className="recipient-picker-heading"><label>Individual recipients</label><span>{recipientIds.length} selected directly</span></div>
             <input className="recipient-search-input" type="search" value={recipientSearch} onChange={(event) => setRecipientSearch(event.target.value)} placeholder="Search recipients by name, email, or organization..." aria-label="Search recipients" />
-            <div className="recipient-picker-actions"><div className="recipient-selection-buttons"><button type="button" className="select-all-button" onClick={() => setRecipientIds(recipients.map((item) => item.id))} disabled={!recipients.length || allRecipientsSelected}>Select all contacts</button><button type="button" className="clear-selection-button" onClick={() => setRecipientIds([])} disabled={!recipientIds.length}>Clear selection</button></div><span>{filteredRecipients.length} shown · {recipientIds.length} selected</span></div>
+            <div className="recipient-picker-actions"><div className="recipient-selection-buttons"><button type="button" className="select-all-button" onClick={() => setRecipientIds(recipients.map((item) => item.id))} disabled={!recipients.length || allRecipientsSelected}>Select all contacts</button><button type="button" className="clear-selection-button" onClick={() => setRecipientIds([])} disabled={!recipientIds.length}>Clear selection</button><button type="button" className="clear-selection-button" onClick={refreshContacts}>Refresh contacts</button></div><span>{filteredRecipients.length} shown · {recipientIds.length} selected</span></div>
             <div className="compose-choice-list recipient-choice-list">
               {filteredRecipients.map((recipient) => <label key={recipient.id}><input type="checkbox" checked={recipientIds.includes(recipient.id)} onChange={(event) => setRecipientIds((current) => event.target.checked ? [...current, recipient.id] : current.filter((id) => id !== recipient.id))}/><span>{recipient.name}<small>{recipient.email}</small></span></label>)}
               {!recipients.length && <small className="muted-note">No recipients yet. Add or import contacts from the Recipients page first.</small>}
