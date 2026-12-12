@@ -37,6 +37,9 @@ export default function App() {
   const [createImportGroup, setCreateImportGroup] = useState(false);
   const [importGroupName, setImportGroupName] = useState("");
   const [importGroupScope, setImportGroupScope] = useState("all");
+  const [importGroupMode, setImportGroupMode] = useState("create");
+  const [importGroupId, setImportGroupId] = useState("");
+  const [availableGroups, setAvailableGroups] = useState([]);
   const [importStatusFilter, setImportStatusFilter] = useState("all");
   const [outreachFilter, setOutreachFilter] = useState("all");
   const [countryFilter, setCountryFilter] = useState("");
@@ -171,6 +174,9 @@ export default function App() {
     try {
       const data = await apiRequest("/api/recipients/import/preview", { method: "POST", body });
       setImportData(data);
+      const groupData = await apiRequest("/api/groups");
+      setAvailableGroups(groupData.groups || []);
+      setImportGroupId(groupData.groups?.[0]?.id || "");
       setMapping({
         name: guessColumn(data.columns, ["name", "full name", "recipient", "contact name", "university name", "institution name"]),
         email: guessColumn(data.columns, ["email", "email address", "e-mail", "primary email"]),
@@ -196,14 +202,16 @@ export default function App() {
       const result = await apiRequest("/api/recipients/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows: importData.rows, mapping, fileName: importData.fileName, createGroup: createImportGroup, groupName: importGroupName, groupScope: importGroupScope })
+        body: JSON.stringify({ rows: importData.rows, mapping, fileName: importData.fileName, createGroup: createImportGroup && importGroupMode === "create", groupMode: createImportGroup ? importGroupMode : "none", groupId: importGroupId, groupName: importGroupName, groupScope: importGroupScope })
       });
       setImportData(null);
       setCreateImportGroup(false);
       setImportGroupName("");
+      setImportGroupMode("create");
+      setImportGroupId("");
       setImportStatusFilter("all");
       setOutreachFilter("all");
-      const groupNotice = result.groupCreated ? ` Group "${result.groupName}" created with ${result.groupRecipientCount} contacts.` : "";
+      const groupNotice = result.groupCreated ? ` Group "${result.groupName}" created with ${result.groupRecipientCount} contacts.` : result.groupUpdated ? ` Added ${result.groupRecipientCount} contacts to existing group "${result.groupName}".` : "";
       await loadRecipients("");
       await loadImportHistory();
       setSearch("");
@@ -310,14 +318,16 @@ export default function App() {
                 ].map(([key, label, required]) => <label key={key}>{label}<select required={required} value={mapping[key]} onChange={(e) => setMapping({ ...mapping, [key]: e.target.value })}><option value="">Do not map</option>{importData.columns.map((column) => <option key={column} value={column}>{column}</option>)}</select></label>)}
               </div>
               <div className="import-group-options">
-                <label className="import-group-toggle"><input type="checkbox" checked={createImportGroup} onChange={(event) => setCreateImportGroup(event.target.checked)} /> Also create a group from this import</label>
+                <label className="import-group-toggle"><input type="checkbox" checked={createImportGroup} onChange={(event) => setCreateImportGroup(event.target.checked)} /> Organize imported contacts into a group</label>
                 {createImportGroup && <div className="mapping-grid import-group-fields">
-                  <label>Group name *<input required value={importGroupName} onChange={(event) => setImportGroupName(event.target.value)} placeholder="e.g. Spring 2027 Universities" /></label>
+                  <label>Group action<select value={importGroupMode} onChange={(event) => setImportGroupMode(event.target.value)}><option value="create">Create a new group</option><option value="existing">Add to an existing group</option></select></label>
+                  {importGroupMode === "create" ? <label>Group name *<input required value={importGroupName} onChange={(event) => setImportGroupName(event.target.value)} placeholder="e.g. Spring 2027 Universities" /></label> : <label>Existing group *<select required value={importGroupId} onChange={(event) => setImportGroupId(event.target.value)}><option value="">Choose a group</option>{availableGroups.map((group) => <option key={group.id} value={group.id}>{group.name} · {group.recipientCount} contacts</option>)}</select></label>}
                   <label>Contacts to include<select value={importGroupScope} onChange={(event) => setImportGroupScope(event.target.value)}><option value="all">All contacts from this file</option><option value="new">Only new recipients</option><option value="existing">Only existing recipients</option></select></label>
                 </div>}
+                {createImportGroup && !availableGroups.length && importGroupMode === "existing" && <small>Create a group first, or switch to “Create a new group”.</small>}
               </div>
               <div className="table-wrap preview-table"><table><thead><tr>{importData.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{importData.preview.map((row, index) => <tr key={index}>{importData.columns.map((column) => <td key={column}>{String(row[column] ?? "")}</td>)}</tr>)}</tbody></table></div>
-              <div className="form-actions"><button className="secondary-button" onClick={() => setImportData(null)}>Cancel</button><button className="primary-button" disabled={busy || !mapping.name || !mapping.email || (createImportGroup && !importGroupName.trim())} onClick={confirmImport}>{busy ? "Importing..." : `Import ${importData.totalRows} rows`}</button></div>
+              <div className="form-actions"><button className="secondary-button" onClick={() => setImportData(null)}>Cancel</button><button className="primary-button" disabled={busy || !mapping.name || !mapping.email || (createImportGroup && (importGroupMode === "create" ? !importGroupName.trim() : !importGroupId))} onClick={confirmImport}>{busy ? "Importing..." : `Import ${importData.totalRows} rows`}</button></div>
             </section>}
 
             <section className="directory-panel panel">
