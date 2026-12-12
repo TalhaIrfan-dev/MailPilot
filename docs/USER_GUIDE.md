@@ -312,3 +312,12 @@ Use **Delete All Contacts** on the Recipients page to clear the directory. MailP
 Open **Campaigns** and find a queued, sending, or paused campaign. In its **Live sending delay** panel, enter the minimum and maximum delay in whole seconds, then select **Apply new delay**. The minimum must not exceed the maximum; the maximum is 24 hours.
 
 Applying a change immediately recalculates an active waiting countdown using a newly randomized value from the updated range. An email already being sent is not interrupted. The updated delay range is stored with the campaign.
+
+## Change batch progression while a campaign is running
+
+In **Campaigns**, use the **Batch progression** selector on a queued, sending, paused, or waiting campaign.
+
+- **Automatic:** the next batch starts as soon as the current batch finishes.
+- **Manual:** MailPilot waits at the end of the current batch. Select **Start batch** when you are ready to continue.
+
+You can switch modes during execution. A change made during a batch controls what happens at the next batch boundary. Switching a campaign from manual to automatic while it is waiting for approval starts the next batch automatically. Paused campaigns remain paused until resumed.
