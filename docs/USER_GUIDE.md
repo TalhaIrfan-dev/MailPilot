@@ -338,3 +338,12 @@ You can switch modes during execution. A change made during a batch controls wha
 1. Open **Campaigns** and locate the campaign with failed recipients.
 2. Choose **Add all failed to group**, or select individual failed recipients and choose **Add selected to group**.
 3. Choose **Add to an existing group**, select the destination, and confirm. You can also choose to create a new group instead.
+
+### Edit an active campaign email
+1. Open **Campaigns**.
+2. On a queued, sending, paused, or waiting-for-next-batch campaign, select **Edit message**.
+3. Update the subject and/or message body, then select **Save changes**.
+4. The email currently being transmitted is not changed. All recipients that have not started sending yet use the updated content.
+5. You may also pause the campaign, edit the message, and resume it when ready. The revised message is used for the remaining queued recipients.
+
+Completed campaigns are read-only. Previous subject/body versions are retained in the campaign queue record when edits are saved.
