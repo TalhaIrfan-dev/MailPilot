@@ -321,3 +321,20 @@ In **Campaigns**, use the **Batch progression** selector on a queued, sending, p
 - **Manual:** MailPilot waits at the end of the current batch. Select **Start batch** when you are ready to continue.
 
 You can switch modes during execution. A change made during a batch controls what happens at the next batch boundary. Switching a campaign from manual to automatic while it is waiting for approval starts the next batch automatically. Paused campaigns remain paused until resumed.
+
+
+## Add contacts to an existing group
+
+### While importing a file
+
+1. Select an Excel or CSV file and map its columns.
+2. Enable **Organize imported contacts into a group**.
+3. Choose **Add to an existing group** and select the destination group.
+4. Choose whether to add all contacts from the file, only new recipients, or only existing recipients.
+5. Complete the import. MailPilot adds those contacts to the selected group without removing its current members or creating duplicate memberships.
+
+### From campaign failures
+
+1. Open **Campaigns** and locate the campaign with failed recipients.
+2. Choose **Add all failed to group**, or select individual failed recipients and choose **Add selected to group**.
+3. Choose **Add to an existing group**, select the destination, and confirm. You can also choose to create a new group instead.
