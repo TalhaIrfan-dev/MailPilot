@@ -242,7 +242,7 @@ To import a spreadsheet:
 6. Click the import button.
 7. Review the import summary. Duplicate email addresses and invalid rows are skipped.
 
-The import preview displays up to the first ten rows. The upload is processed in memory; the original spreadsheet is not retained as an uploaded file. Name and primary email are the essential contact fields. Backup Email is stored as an alternate contact detail; the current sending workflow uses the primary Email field. Category is an optional label for classifying contacts.
+The import preview displays up to the first ten rows. The upload is processed in memory; the original spreadsheet is not retained as an uploaded file. Name and primary email are the essential contact fields. Backup Email is stored as an alternate contact detail; the current sending workflow uses the primary Email field. Country is an optional contact field used for directory filtering and the `{{country}}` personalization placeholder. Category is an optional label for classifying contacts.
 
 MailPilot compares trimmed, lowercased primary email addresses with the central contact directory. The import summary distinguishes **new** contacts (added for the first time), **existing** contacts (already in the directory), duplicate rows within the current file, and invalid rows. Re-importing a known address updates its non-empty imported details and increments its import count without resetting its contact or outreach history. Manually added contacts are classified as existing when they later appear in an import. Backup Email is not used for matching.
 
