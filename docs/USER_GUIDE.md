@@ -48,7 +48,7 @@ The primary Email is used by the current sending workflow. Backup Email is store
 ### Import an Excel or CSV list
 
 1. Prepare an `.xlsx`, `.xls`, or `.csv` file with one contact per row.
-2. Include a name column and a primary email column. Optional columns can include Backup Email, Organization, Category, and Notes.
+2. Include a name column and a primary email column. Optional columns can include Backup Email, Organization, Country, Category, and Notes.
 3. On **Recipients**, select **Import Excel** and choose the file.
 4. Review the preview and map each source column to the matching MailPilot field.
 5. If you want a group created from this file, enable **Also create a group from this import**, enter a unique group name, and choose its membership:
