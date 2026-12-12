@@ -11,7 +11,8 @@ function previewText(value, recipient) {
   return String(value || "")
     .replace(/{{\s*name\s*}}/gi, recipient?.name || "Recipient name")
     .replace(/{{\s*email\s*}}/gi, recipient?.email || "recipient@example.com")
-    .replace(/{{\s*organization\s*}}/gi, recipient?.organization || "Organization");
+    .replace(/{{\s*organization\s*}}/gi, recipient?.organization || "Organization")
+    .replace(/{{\s*country\s*}}/gi, recipient?.country || "");
 }
 
 export default function ComposePage({ onMessage, onError }) {
