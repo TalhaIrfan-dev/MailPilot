@@ -40,7 +40,7 @@ The Dashboard is the starting page. It summarizes saved recipients, organization
 1. Open **Recipients**.
 2. Select **Add recipient**.
 3. Enter the person's name and primary email address.
-4. Optionally enter Backup Email, Organization, Category, and Notes.
+4. Optionally enter Backup Email, Organization, Country, Category, and Notes.
 5. Save the contact.
 
 The primary Email is used by the current sending workflow. Backup Email is stored as an alternate contact detail; it is not automatically used as a fallback destination.
