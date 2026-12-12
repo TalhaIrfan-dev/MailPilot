@@ -83,9 +83,9 @@ export async function initializeEmailQueue() {
 }
 export async function createQueueBatch(input) {
   const resolved = await resolveMessage(input, { allowMoreRecipients: true });
-  return createQueueBatchFromResolved(resolved, input.delayMs, null, input.batchMode);
+  return createQueueBatchFromResolved(resolved, input.delayMs, null, input.batchMode, null, input.sourceCampaignId || null);
 }
-export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null, batchMode = "automatic", savedDelayConfig = null) {
+export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null, batchMode = "automatic", savedDelayConfig = null, sourceCampaignId = null) {
   const preferences = await readJson(dataFiles.settings);
   const maximumBatchSize = Math.max(1, Math.min(100, Number(preferences.maximumBatchSize) || 100));
   const delayConfig = savedDelayConfig || resolveSendingDelay(preferences);
@@ -96,7 +96,7 @@ export async function createQueueBatchFromResolved(resolved, delayMs, sourceSche
   const batchId = randomUUID(), attachments = resolved.attachments;
   const items = resolved.selected.map((recipient, index) => ({ id: randomUUID(), recipient: { id: recipient.id, name: recipient.name, email: recipient.email, organization: recipient.organization || "" }, recipientId: recipient.id, recipientName: recipient.name, recipientEmail: recipient.email, batchNumber: Math.floor(index / maximumBatchSize) + 1, status: "queued", createdAt: new Date().toISOString() }));
   const effectiveDelayMs = delayConfig.delayMode === "fixed" ? (delayMs === undefined ? delayConfig.delayMs : Math.max(0, Math.min(60000, Number(delayMs) || 0))) : null;
-  const batch = { id: batchId, sourceScheduleId, subject: resolved.subject, body: resolved.body, attachments, total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1, delayMode: delayConfig.delayMode, delayMs: effectiveDelayMs, delayMinMs: delayConfig.delayMinMs, delayMaxMs: delayConfig.delayMaxMs, status: "queued", testMode: env.emailTransport === "json", items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const batch = { id: batchId, sourceScheduleId, sourceCampaignId, subject: resolved.subject, body: resolved.body, attachments, total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1, delayMode: delayConfig.delayMode, delayMs: effectiveDelayMs, delayMinMs: delayConfig.delayMinMs, delayMaxMs: delayConfig.delayMaxMs, status: "queued", testMode: env.emailTransport === "json", items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   await updateJson(dataFiles.emailQueue, (batches) => [batch, ...batches]);
   runWorker(); return summarize(batch);
 }
