@@ -489,3 +489,8 @@ The Campaigns page lets you change the minimum and maximum sending delay (in sec
 ### Runtime batch progression
 
 On the Campaigns page, switch an active campaign between **Automatic** and **Manual** batch progression. Automatic mode starts the next batch when the current batch finishes. Manual mode pauses at the batch boundary until **Start batch** is selected. The mode can be changed while a campaign is queued, sending, paused, or waiting for the next batch.
+
+
+### Add contacts to existing groups
+
+During an Excel/CSV import, you can choose to create a new group or add the selected imported contacts to an existing group. You can include all contacts from the file, only new recipients, or only existing recipients. The same create-new-or-add-existing choice is available when grouping all failed campaign recipients or only the failed recipients you selected. Existing group membership is preserved; duplicate members are not added twice.
