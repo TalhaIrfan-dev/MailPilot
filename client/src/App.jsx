@@ -23,6 +23,7 @@ export default function App() {
   const [apiStatus, setApiStatus] = useState("checking");
   const [theme, setTheme] = useState("light");
   const [page, setPage] = useState("dashboard");
+  const [campaignRecovery, setCampaignRecovery] = useState(null);
   const [recipients, setRecipients] = useState([]);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
@@ -339,7 +340,7 @@ export default function App() {
             </section>
           </>
         ) : (
-          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "campaigns" ? <CampaignsPage onError={setError} onMessage={setMessage} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} />
+          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "campaigns" ? <CampaignsPage onError={setError} onMessage={setMessage} onRetry={(draft) => { setCampaignRecovery(draft); setPage("compose"); setMessage("Failed recipients loaded in Compose. Review the message before sending."); }} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} recoveryDraft={campaignRecovery} onRecoveryLoaded={() => setCampaignRecovery(null)} />
         )}
         <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
       </main>
