@@ -102,6 +102,7 @@ Use these placeholders in the subject or body:
 | `{{name}}` | Recipient's name |
 | `{{email}}` | Recipient's primary email address |
 | `{{organization}}` | Recipient's organization |
+| `{{country}}` | Recipient's country |
 
 Example:
 
