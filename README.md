@@ -66,7 +66,7 @@ MailPilot is **local-first**: application records are stored as JSON files on th
   <tr>
     <td>
       <h3>✉️ Personalized composer</h3>
-      Compose messages with <code>{{name}}</code>, <code>{{email}}</code>, and <code>{{organization}}</code> placeholders.
+      Compose messages with <code>{{name}}</code>, <code>{{email}}</code>, <code>{{organization}}</code>, and <code>{{country}}</code> placeholders.
     </td>
     <td>
       <h3>📝 Drafts & templates</h3>
