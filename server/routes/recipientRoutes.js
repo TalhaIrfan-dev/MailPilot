@@ -20,7 +20,8 @@ router.get("/", async (request, response, next) => {
   try {
     const recipients = await listRecipients(request.query.search || "", {
       importStatus: request.query.importStatus || "all",
-      outreach: request.query.outreach || "all"
+      outreach: request.query.outreach || "all",
+      country: request.query.country || ""
     });
     response.json({ success: true, count: recipients.length, recipients });
   } catch (error) { next(error); }
@@ -76,12 +77,15 @@ router.post("/import", async (request, response, next) => {
       name: row[mapping.name], email: row[mapping.email],
       backupEmail: mapping.backupEmail ? row[mapping.backupEmail] : "",
       organization: mapping.organization ? row[mapping.organization] : "",
+      country: mapping.country ? row[mapping.country] : "",
       category: mapping.category ? row[mapping.category] : "",
       notes: mapping.notes ? row[mapping.notes] : ""
     }));
     const result = await importRecipients(mappedRows, {
       fileName: request.body.fileName,
       createGroup: request.body.createGroup === true,
+      groupMode: request.body.groupMode,
+      groupId: request.body.groupId,
       groupName: request.body.groupName,
       groupScope: request.body.groupScope
     });

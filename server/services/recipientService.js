@@ -24,25 +24,27 @@ export function validateRecipient(input) {
   const email = normalizeEmail(input.email);
   const backupEmail = normalizeEmail(input.backupEmail);
   const organization = String(input.organization || "").trim();
+  const country = String(input.country || "").trim();
   const category = String(input.category || "").trim();
   const notes = String(input.notes || "").trim();
   if (!name) return { valid: false, message: "Name is required." };
   if (!EMAIL_PATTERN.test(email)) return { valid: false, message: "Enter a valid email address." };
   if (backupEmail && !EMAIL_PATTERN.test(backupEmail)) return { valid: false, message: "Enter a valid backup email address." };
-  return { valid: true, recipient: { name, email, backupEmail, organization, category, notes } };
+  return { valid: true, recipient: { name, email, backupEmail, organization, country, category, notes } };
 }
 
 export async function listRecipients(search = "", filters = {}) {
   const recipients = await readJson(dataFiles.recipients);
   const term = String(search).trim().toLowerCase();
   return recipients.filter((recipient) => {
-    const matchesSearch = !term || [recipient.name, recipient.email, recipient.backupEmail, recipient.organization, recipient.category, recipient.notes]
+    const matchesSearch = !term || [recipient.name, recipient.email, recipient.backupEmail, recipient.organization, recipient.country, recipient.category, recipient.notes]
       .some((value) => String(value || "").toLowerCase().includes(term));
     const outreach = recipient.lastEmailStatus === "failed" ? "failed" : recipient.totalEmailsSent > 0 ? "contacted" : "never_contacted";
     const matchesOutreach = !filters.outreach || filters.outreach === "all" || filters.outreach === outreach;
+    const matchesCountry = !filters.country || String(recipient.country || "").toLowerCase().includes(String(filters.country).trim().toLowerCase());
     const matchesImport = !filters.importStatus || filters.importStatus === "all" ||
       (filters.importStatus === "new" ? Boolean(recipient.firstImportId) && (recipient.importCount || 0) === 1 : !recipient.firstImportId || (recipient.importCount || 0) > 1);
-    return matchesSearch && matchesOutreach && matchesImport;
+    return matchesSearch && matchesOutreach && matchesImport && matchesCountry;
   });
 }
 
@@ -97,7 +99,8 @@ export async function removeAllRecipients() {
 
 export async function importRecipients(rows, options = {}) {
   const groupName = String(options.groupName || "").trim();
-  if (options.createGroup) {
+  const groupMode = options.groupMode || (options.createGroup ? "create" : "none");
+  if (groupMode === "create" || options.createGroup) {
     if (!groupName) { const error = new Error("Enter a name for the import group."); error.statusCode = 400; throw error; }
     const groups = await readJson(dataFiles.groups);
     if (groups.some((group) => group.name.toLowerCase() === groupName.toLowerCase())) {
@@ -106,6 +109,10 @@ export async function importRecipients(rows, options = {}) {
     if (!["all", "new", "existing"].includes(options.groupScope || "all")) {
       const error = new Error("Choose valid group membership."); error.statusCode = 400; throw error;
     }
+  } else if (groupMode === "existing") {
+    const groups = await readJson(dataFiles.groups);
+    if (!groups.some((group) => group.id === cleanText(options.groupId))) { const error = new Error("Select a valid existing group."); error.statusCode = 400; throw error; }
+    if (!["all", "new", "existing"].includes(options.groupScope || "all")) { const error = new Error("Choose valid group membership."); error.statusCode = 400; throw error; }
   }
   const now = new Date().toISOString();
   const emailHistory = await readJson(dataFiles.emailHistory);
@@ -123,7 +130,7 @@ export async function importRecipients(rows, options = {}) {
       const previous = byEmail.get(contact.email);
       if (previous) {
         const updated = { ...previous };
-        for (const key of ["name", "backupEmail", "organization", "category", "notes"]) {
+        for (const key of ["name", "backupEmail", "organization", "country", "category", "notes"]) {
           if (contact[key]) updated[key] = contact[key];
         }
         updated.firstImportedAt = previous.firstImportedAt || now;
@@ -155,7 +162,7 @@ export async function importRecipients(rows, options = {}) {
   };
   await updateJson(dataFiles.imports, (imports) => [importRecord, ...imports]);
 
-  if (options.createGroup && String(options.groupName || "").trim()) {
+  if (groupMode === "create" && groupName) {
     const scope = options.groupScope || "all";
     const memberIds = scope === "new" ? result.newRecipientIds : scope === "existing" ? result.existingRecipientIds : importRecord.recipientIds;
     await updateJson(dataFiles.groups, (groups) => {
@@ -165,6 +172,21 @@ export async function importRecipients(rows, options = {}) {
     result.groupCreated = true;
     result.groupName = groupName;
     result.groupRecipientCount = memberIds.length;
+  } else if (groupMode === "existing") {
+    const scope = options.groupScope || "all";
+    const memberIds = scope === "new" ? result.newRecipientIds : scope === "existing" ? result.existingRecipientIds : importRecord.recipientIds;
+    let targetGroup;
+    await updateJson(dataFiles.groups, (groups) => {
+      targetGroup = groups.find((group) => group.id === cleanText(options.groupId));
+      if (!targetGroup) { const error = new Error("The selected group no longer exists."); error.statusCode = 404; throw error; }
+      const previousIds = new Set(targetGroup.recipientIds || []);
+      result.groupRecipientCount = memberIds.filter((id) => !previousIds.has(id)).length;
+      targetGroup.recipientIds = [...previousIds, ...memberIds.filter((id) => !previousIds.has(id))];
+      targetGroup.updatedAt = now;
+      return groups;
+    });
+    result.groupUpdated = true;
+    result.groupName = targetGroup.name;
   } else result.groupCreated = false;
 
   result.importRecord = importRecord;

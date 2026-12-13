@@ -11,10 +11,11 @@ function previewText(value, recipient) {
   return String(value || "")
     .replace(/{{\s*name\s*}}/gi, recipient?.name || "Recipient name")
     .replace(/{{\s*email\s*}}/gi, recipient?.email || "recipient@example.com")
-    .replace(/{{\s*organization\s*}}/gi, recipient?.organization || "Organization");
+    .replace(/{{\s*organization\s*}}/gi, recipient?.organization || "Organization")
+    .replace(/{{\s*country\s*}}/gi, recipient?.country || "");
 }
 
-export default function ComposePage({ onMessage, onError }) {
+export default function ComposePage({ onMessage, onError, recoveryDraft, onRecoveryLoaded }) {
   const [recipients, setRecipients] = useState([]);
   const [groups, setGroups] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -39,6 +40,7 @@ export default function ComposePage({ onMessage, onError }) {
   const [scheduledAt, setScheduledAt] = useState("");
   const [scheduledEmails, setScheduledEmails] = useState([]);
   const [scheduleBusy, setScheduleBusy] = useState(false);
+  const [sourceCampaignId, setSourceCampaignId] = useState(null);
 
   async function refreshLists() {
     const [r, g, t, d, a] = await Promise.all([
@@ -51,6 +53,30 @@ export default function ComposePage({ onMessage, onError }) {
     refreshLists().catch((error) => onError(error.message));
   }, []);
 
+  useEffect(() => {
+    if (!recoveryDraft) return;
+    setSourceCampaignId(recoveryDraft.campaignId || null);
+    setSubject(recoveryDraft.subject || "");
+    setBody(recoveryDraft.body || "");
+    setRecipientIds(recoveryDraft.recipientIds || []);
+    setGroupIds([]);
+    setAttachmentIds(recoveryDraft.attachmentIds || []);
+    setBatchMode(recoveryDraft.batchMode || "automatic");
+    setDraftId(null);
+    setDraftWarning("Retry review: only the selected failed recipients are included. Check recipients, message, and attachments before sending.");
+    onRecoveryLoaded?.();
+  }, [recoveryDraft]);
+
+  async function refreshContacts() {
+    try {
+      const data = await request("/api/recipients");
+      setRecipients(data.recipients || []);
+      onMessage("Contact list refreshed.");
+    } catch (error) {
+      onError(error.message);
+    }
+  }
+
   const selectedRecipients = useMemo(() => {
     const ids = new Set(recipientIds);
     groups.filter((group) => groupIds.includes(group.id)).forEach((group) => {
@@ -61,7 +87,7 @@ export default function ComposePage({ onMessage, onError }) {
   const filteredRecipients = useMemo(() => {
     const term = recipientSearch.trim().toLowerCase();
     if (!term) return recipients;
-    return recipients.filter((item) => [item.name, item.email, item.organization].some((value) => String(value || "").toLowerCase().includes(term)));
+    return recipients.filter((item) => [item.name, item.email, item.backupEmail, item.organization, item.country, item.category, item.notes].some((value) => String(value || "").toLowerCase().includes(term)));
   }, [recipients, recipientSearch]);
   const allRecipientsSelected = recipients.length > 0 && recipients.every((item) => recipientIds.includes(item.id));
   const previewRecipient = recipients.find((item) => item.id === previewRecipientId) || selectedRecipients[0] || null;
@@ -101,7 +127,7 @@ export default function ComposePage({ onMessage, onError }) {
     try {
       const result = await request("/api/email/queue", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds, batchMode })
+        body: JSON.stringify({ subject, body, recipientIds, groupIds, attachmentIds, batchMode, sourceCampaignId })
       });
       onMessage(result.batch.testMode ? `Campaign created with ${result.batch.batchCount || 1} batch(es). Test mode will simulate delivery; no real email will be sent.` : `Campaign added to the queue in ${result.batch.batchCount || 1} batch(es).`);
     } catch (error) { onError(error.message); }
@@ -210,7 +236,7 @@ export default function ComposePage({ onMessage, onError }) {
           </div>
           <div className="compose-field"><div className="recipient-picker-heading"><label>Individual recipients</label><span>{recipientIds.length} selected directly</span></div>
             <input className="recipient-search-input" type="search" value={recipientSearch} onChange={(event) => setRecipientSearch(event.target.value)} placeholder="Search recipients by name, email, or organization..." aria-label="Search recipients" />
-            <div className="recipient-picker-actions"><div className="recipient-selection-buttons"><button type="button" className="select-all-button" onClick={() => setRecipientIds(recipients.map((item) => item.id))} disabled={!recipients.length || allRecipientsSelected}>Select all contacts</button><button type="button" className="clear-selection-button" onClick={() => setRecipientIds([])} disabled={!recipientIds.length}>Clear selection</button></div><span>{filteredRecipients.length} shown · {recipientIds.length} selected</span></div>
+            <div className="recipient-picker-actions"><div className="recipient-selection-buttons"><button type="button" className="select-all-button" onClick={() => setRecipientIds(recipients.map((item) => item.id))} disabled={!recipients.length || allRecipientsSelected}>Select all contacts</button><button type="button" className="clear-selection-button" onClick={() => setRecipientIds([])} disabled={!recipientIds.length}>Clear selection</button><button type="button" className="clear-selection-button" onClick={refreshContacts}>Refresh contacts</button></div><span>{filteredRecipients.length} shown · {recipientIds.length} selected</span></div>
             <div className="compose-choice-list recipient-choice-list">
               {filteredRecipients.map((recipient) => <label key={recipient.id}><input type="checkbox" checked={recipientIds.includes(recipient.id)} onChange={(event) => setRecipientIds((current) => event.target.checked ? [...current, recipient.id] : current.filter((id) => id !== recipient.id))}/><span>{recipient.name}<small>{recipient.email}</small></span></label>)}
               {!recipients.length && <small className="muted-note">No recipients yet. Add or import contacts from the Recipients page first.</small>}
@@ -224,7 +250,7 @@ export default function ComposePage({ onMessage, onError }) {
           <div className="compose-field"><label htmlFor="compose-body">Message</label><textarea id="compose-body" rows="11" value={body} onChange={(event) => setBody(event.target.value)} placeholder={"Dear {{name}},\n\nWrite your message here..."} /></div>
           <details className="compose-advanced-section"><summary>Schedule this email <span>Optional</span></summary><div className="schedule-composer-row"><label htmlFor="schedule-date">Schedule date and time</label><input id="schedule-date" type="datetime-local" value={scheduledAt} min={new Date(Date.now() + 60000).toISOString().slice(0,16)} onChange={(event) => setScheduledAt(event.target.value)} /><button type="button" className="secondary-button" onClick={scheduleEmail} disabled={scheduleBusy || !scheduledAt || !selectedRecipients.length || !subject.trim() || !body.trim()}>{scheduleBusy ? "Scheduling..." : "Schedule email"}</button></div>
           </details>
-          <div className="compose-token-note"><strong>Personalization fields</strong><span>{"{{name}}"} · {"{{email}}"} · {"{{organization}}"}</span><small>These placeholders are kept in the draft and replaced for each recipient during a later sending phase.</small></div>
+          <div className="compose-token-note"><strong>Personalization fields</strong><span>{"{{name}}"} · {"{{email}}"} · {"{{organization}}"} · {"{{country}}"}</span><small>These placeholders are kept in the draft and replaced for each recipient during a later sending phase.</small></div>
           <details className="compose-advanced-section"><summary>Add attachments <span>{attachmentIds.length} selected</span></summary><section className="attachment-manager">
             <div className="attachment-heading"><div><strong>Attachments</strong><small>Upload documents and select files to include with this draft.</small></div><span className="count-pill">{attachmentIds.length} selected</span></div>
             <div className="attachment-upload-row">

@@ -6,7 +6,7 @@ import CampaignsPage from "./CampaignsPage.jsx";
 import SettingsPage from "./SettingsPage.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-const emptyForm = { name: "", email: "", backupEmail: "", organization: "", category: "", notes: "" };
+const emptyForm = { name: "", email: "", backupEmail: "", organization: "", country: "", category: "", notes: "" };
 
 async function apiRequest(path, options = {}) {
   const response = await fetch(`${API_URL}${path}`, options);
@@ -23,6 +23,7 @@ export default function App() {
   const [apiStatus, setApiStatus] = useState("checking");
   const [theme, setTheme] = useState("light");
   const [page, setPage] = useState("dashboard");
+  const [campaignRecovery, setCampaignRecovery] = useState(null);
   const [recipients, setRecipients] = useState([]);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
@@ -36,13 +37,17 @@ export default function App() {
   const [createImportGroup, setCreateImportGroup] = useState(false);
   const [importGroupName, setImportGroupName] = useState("");
   const [importGroupScope, setImportGroupScope] = useState("all");
+  const [importGroupMode, setImportGroupMode] = useState("create");
+  const [importGroupId, setImportGroupId] = useState("");
+  const [availableGroups, setAvailableGroups] = useState([]);
   const [importStatusFilter, setImportStatusFilter] = useState("all");
   const [outreachFilter, setOutreachFilter] = useState("all");
+  const [countryFilter, setCountryFilter] = useState("");
   const [emailSummary, setEmailSummary] = useState({ total: 0, sent: 0, failed: 0, queued: 0, sending: 0 });
   const [importHistory, setImportHistory] = useState([]);
 
   async function loadRecipients(term = search) {
-    const params = new URLSearchParams({ search: term, importStatus: importStatusFilter, outreach: outreachFilter });
+    const params = new URLSearchParams({ search: term, importStatus: importStatusFilter, outreach: outreachFilter, country: countryFilter });
     const data = await apiRequest(`/api/recipients?${params.toString()}`);
     setRecipients(data.recipients);
   }
@@ -82,7 +87,7 @@ export default function App() {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [search, page, importStatusFilter, outreachFilter]);
+  }, [search, page, importStatusFilter, outreachFilter, countryFilter]);
 
   const stats = useMemo(() => ({
     total: recipients.length,
@@ -104,6 +109,7 @@ export default function App() {
       email: recipient.email,
       backupEmail: recipient.backupEmail || "",
       organization: recipient.organization || "",
+      country: recipient.country || "",
       category: recipient.category || "",
       notes: recipient.notes || ""
     });
@@ -123,12 +129,19 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form)
       });
+      const wasEditing = Boolean(editingId);
       setShowForm(false);
       setForm(emptyForm);
       setEditingId(null);
-      await loadRecipients("");
+      // A manually added contact is classified as Existing, so clear filters
+      // that could hide it (especially the "New" import-status filter).
       setSearch("");
-      setMessage(editingId ? "Recipient updated." : "Recipient added.");
+      setImportStatusFilter("all");
+      setOutreachFilter("all");
+      setCountryFilter("");
+      const refreshed = await apiRequest("/api/recipients");
+      setRecipients(refreshed.recipients || []);
+      setMessage(wasEditing ? "Recipient updated." : "Recipient added.");
     } catch (e) {
       setError(e.message);
     } finally {
@@ -161,11 +174,15 @@ export default function App() {
     try {
       const data = await apiRequest("/api/recipients/import/preview", { method: "POST", body });
       setImportData(data);
+      const groupData = await apiRequest("/api/groups");
+      setAvailableGroups(groupData.groups || []);
+      setImportGroupId(groupData.groups?.[0]?.id || "");
       setMapping({
         name: guessColumn(data.columns, ["name", "full name", "recipient", "contact name", "university name", "institution name"]),
         email: guessColumn(data.columns, ["email", "email address", "e-mail", "primary email"]),
         backupEmail: guessColumn(data.columns, ["backup email", "backup/dept email", "department email", "secondary email"]),
         organization: guessColumn(data.columns, ["organization", "organization name", "company"]),
+        country: guessColumn(data.columns, ["country", "country name", "nation"]),
         category: guessColumn(data.columns, ["category", "priority group", "priority"]),
         notes: guessColumn(data.columns, ["notes", "note", "comments"])
       });
@@ -185,14 +202,16 @@ export default function App() {
       const result = await apiRequest("/api/recipients/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rows: importData.rows, mapping, fileName: importData.fileName, createGroup: createImportGroup, groupName: importGroupName, groupScope: importGroupScope })
+        body: JSON.stringify({ rows: importData.rows, mapping, fileName: importData.fileName, createGroup: createImportGroup && importGroupMode === "create", groupMode: createImportGroup ? importGroupMode : "none", groupId: importGroupId, groupName: importGroupName, groupScope: importGroupScope })
       });
       setImportData(null);
       setCreateImportGroup(false);
       setImportGroupName("");
+      setImportGroupMode("create");
+      setImportGroupId("");
       setImportStatusFilter("all");
       setOutreachFilter("all");
-      const groupNotice = result.groupCreated ? ` Group "${result.groupName}" created with ${result.groupRecipientCount} contacts.` : "";
+      const groupNotice = result.groupCreated ? ` Group "${result.groupName}" created with ${result.groupRecipientCount} contacts.` : result.groupUpdated ? ` Added ${result.groupRecipientCount} contacts to existing group "${result.groupName}".` : "";
       await loadRecipients("");
       await loadImportHistory();
       setSearch("");
@@ -266,7 +285,7 @@ export default function App() {
 
             <section className="import-guidance panel">
               <div className="import-guidance-heading"><strong>Before importing your Excel/CSV file</strong><a href="/templates/mailpilot-contact-template.csv" download>Download sample template ↓</a></div>
-              <p>Use the first row for column headers. Each following row should contain one contact. At minimum, include a <strong>Name</strong> (for example, University Name) and a valid <strong>Email</strong> (for example, Primary Email). Optional columns include Backup Email, Organization, Category, and Notes.</p>
+              <p>Use the first row for column headers. Each following row should contain one contact. At minimum, include a <strong>Name</strong> (for example, University Name) and a valid <strong>Email</strong> (for example, Primary Email). Optional columns include Backup Email, Organization, Country, Category, and Notes.</p>
               <ul><li>Keep one contact per row and avoid merged cells.</li><li>Remove blank rows and check email addresses for typing errors.</li><li>Extra columns are okay. You will choose which columns to import in the next step.</li><li>Duplicate email addresses and invalid rows will be skipped.</li></ul>
               <small>Supported files: .xlsx, .xls, and .csv. The first worksheet is used for Excel workbooks.</small>
             </section>
@@ -278,6 +297,7 @@ export default function App() {
                 <label>Email address *<input required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@example.com" /></label>
                 <label>Backup email<input type="email" value={form.backupEmail} onChange={(e) => setForm({ ...form, backupEmail: e.target.value })} placeholder="Optional secondary email" /></label>
                 <label>Organization<input value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} placeholder="Company or university" /></label>
+                <label>Country<input value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} placeholder="e.g. Pakistan" /></label>
                 <label>Category<input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="e.g. Top Priority" /></label>
                 <label>Notes<input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Optional notes" /></label>
               </div>
@@ -292,30 +312,34 @@ export default function App() {
                   ["email", "Email column *", true],
                   ["backupEmail", "Backup email column", false],
                   ["organization", "Organization column", false],
+                  ["country", "Country column", false],
                   ["category", "Category column", false],
                   ["notes", "Notes column", false]
                 ].map(([key, label, required]) => <label key={key}>{label}<select required={required} value={mapping[key]} onChange={(e) => setMapping({ ...mapping, [key]: e.target.value })}><option value="">Do not map</option>{importData.columns.map((column) => <option key={column} value={column}>{column}</option>)}</select></label>)}
               </div>
               <div className="import-group-options">
-                <label className="import-group-toggle"><input type="checkbox" checked={createImportGroup} onChange={(event) => setCreateImportGroup(event.target.checked)} /> Also create a group from this import</label>
+                <label className="import-group-toggle"><input type="checkbox" checked={createImportGroup} onChange={(event) => setCreateImportGroup(event.target.checked)} /> Organize imported contacts into a group</label>
                 {createImportGroup && <div className="mapping-grid import-group-fields">
-                  <label>Group name *<input required value={importGroupName} onChange={(event) => setImportGroupName(event.target.value)} placeholder="e.g. Spring 2027 Universities" /></label>
+                  <label>Group action<select value={importGroupMode} onChange={(event) => setImportGroupMode(event.target.value)}><option value="create">Create a new group</option><option value="existing">Add to an existing group</option></select></label>
+                  {importGroupMode === "create" ? <label>Group name *<input required value={importGroupName} onChange={(event) => setImportGroupName(event.target.value)} placeholder="e.g. Spring 2027 Universities" /></label> : <label>Existing group *<select required value={importGroupId} onChange={(event) => setImportGroupId(event.target.value)}><option value="">Choose a group</option>{availableGroups.map((group) => <option key={group.id} value={group.id}>{group.name} · {group.recipientCount} contacts</option>)}</select></label>}
                   <label>Contacts to include<select value={importGroupScope} onChange={(event) => setImportGroupScope(event.target.value)}><option value="all">All contacts from this file</option><option value="new">Only new recipients</option><option value="existing">Only existing recipients</option></select></label>
                 </div>}
+                {createImportGroup && !availableGroups.length && importGroupMode === "existing" && <small>Create a group first, or switch to “Create a new group”.</small>}
               </div>
               <div className="table-wrap preview-table"><table><thead><tr>{importData.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead><tbody>{importData.preview.map((row, index) => <tr key={index}>{importData.columns.map((column) => <td key={column}>{String(row[column] ?? "")}</td>)}</tr>)}</tbody></table></div>
-              <div className="form-actions"><button className="secondary-button" onClick={() => setImportData(null)}>Cancel</button><button className="primary-button" disabled={busy || !mapping.name || !mapping.email || (createImportGroup && !importGroupName.trim())} onClick={confirmImport}>{busy ? "Importing..." : `Import ${importData.totalRows} rows`}</button></div>
+              <div className="form-actions"><button className="secondary-button" onClick={() => setImportData(null)}>Cancel</button><button className="primary-button" disabled={busy || !mapping.name || !mapping.email || (createImportGroup && (importGroupMode === "create" ? !importGroupName.trim() : !importGroupId))} onClick={confirmImport}>{busy ? "Importing..." : `Import ${importData.totalRows} rows`}</button></div>
             </section>}
 
             <section className="directory-panel panel">
               <div className="directory-heading"><div><h3>Contacts <span className="count-pill">{recipients.length}</span></h3><p>New means first imported; existing means already in MailPilot. Outreach is tracked separately.</p></div><input className="search-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search recipients..." /></div>
               <div className="recipient-status-filters">
+                <label>Country contains<input value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)} placeholder="Filter by country..." /></label>
                 <label>Import status<select value={importStatusFilter} onChange={(event) => setImportStatusFilter(event.target.value)}><option value="all">All contacts</option><option value="new">New in first import</option><option value="existing">Existing before import or re-imported</option></select></label>
                 <label>Outreach status<select value={outreachFilter} onChange={(event) => setOutreachFilter(event.target.value)}><option value="all">All outreach statuses</option><option value="never_contacted">Never contacted</option><option value="contacted">Contacted (SMTP)</option><option value="failed">Last SMTP attempt failed</option></select></label>
               </div>
-              <div className="table-wrap"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>IMPORT STATUS</th><th>OUTREACH</th><th>IMPORTS</th><th>EMAILS SENT</th><th>ORGANIZATION</th><th>ACTIONS</th></tr></thead><tbody>
-                {recipients.map((recipient) => <tr key={recipient.id}><td><strong>{recipient.name}</strong></td><td>{recipient.email}</td><td><span className={`contact-state ${(!recipient.firstImportId || (recipient.importCount || 0) > 1) ? "existing" : "new"}`}>{(!recipient.firstImportId || (recipient.importCount || 0) > 1) ? "Existing" : "New"}</span></td><td><span className={`contact-state ${recipient.lastEmailStatus === "failed" ? "failed" : recipient.totalEmailsSent > 0 ? "contacted" : "never"}`}>{recipient.lastEmailStatus === "failed" ? "Failed (last attempt)" : recipient.totalEmailsSent > 0 ? "Contacted" : "Never contacted"}</span></td><td>{recipient.importCount || 0}</td><td>{recipient.totalEmailsSent || 0}</td><td>{recipient.organization || "—"}</td><td><div className="row-actions"><button onClick={() => openEditRecipient(recipient)}>Edit</button><button className="delete-action" onClick={() => deleteRecipient(recipient.id)}>Delete</button></div></td></tr>)}
-                {!recipients.length && <tr><td colSpan="8" className="empty-state">No recipients match these filters.</td></tr>}
+              <div className="table-wrap"><table><thead><tr><th>NAME</th><th>EMAIL</th><th>IMPORT STATUS</th><th>OUTREACH</th><th>IMPORTS</th><th>EMAILS SENT</th><th>ORGANIZATION</th><th>COUNTRY</th><th>ACTIONS</th></tr></thead><tbody>
+                {recipients.map((recipient) => <tr key={recipient.id}><td><strong>{recipient.name}</strong></td><td>{recipient.email}</td><td><span className={`contact-state ${(!recipient.firstImportId || (recipient.importCount || 0) > 1) ? "existing" : "new"}`}>{(!recipient.firstImportId || (recipient.importCount || 0) > 1) ? "Existing" : "New"}</span></td><td><span className={`contact-state ${recipient.lastEmailStatus === "failed" ? "failed" : recipient.totalEmailsSent > 0 ? "contacted" : "never"}`}>{recipient.lastEmailStatus === "failed" ? "Failed (last attempt)" : recipient.totalEmailsSent > 0 ? "Contacted" : "Never contacted"}</span></td><td>{recipient.importCount || 0}</td><td>{recipient.totalEmailsSent || 0}</td><td>{recipient.organization || "—"}</td><td>{recipient.country || "—"}</td><td><div className="row-actions"><button onClick={() => openEditRecipient(recipient)}>Edit</button><button className="delete-action" onClick={() => deleteRecipient(recipient.id)}>Delete</button></div></td></tr>)}
+                {!recipients.length && <tr><td colSpan="9" className="empty-state">No recipients match these filters.</td></tr>}
               </tbody></table></div>
             </section>
 
@@ -326,7 +350,7 @@ export default function App() {
             </section>
           </>
         ) : (
-          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "campaigns" ? <CampaignsPage onError={setError} onMessage={setMessage} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} />
+          page === "groups" ? <GroupsPage onMessage={setMessage} onError={setError} /> : page === "history" ? <EmailHistoryPage onError={setError} /> : page === "campaigns" ? <CampaignsPage onError={setError} onMessage={setMessage} onRetry={(draft) => { setCampaignRecovery(draft); setPage("compose"); setMessage("Failed recipients loaded in Compose. Review the message before sending."); }} /> : page === "settings" ? <SettingsPage onMessage={setMessage} onError={setError} onThemeChange={setTheme} /> : <ComposePage onMessage={setMessage} onError={setError} recoveryDraft={campaignRecovery} onRecoveryLoaded={() => setCampaignRecovery(null)} />
         )}
         <footer className="footer-note"><span>MailPilot</span><span>Local-first email management</span></footer>
       </main>

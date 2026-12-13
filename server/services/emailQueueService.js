@@ -8,6 +8,26 @@ import { resolveSendingDelay } from "./settingsService.js";
 
 let workerRunning = false;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function sampleBatchDelay(batch) {
+  const min = Math.max(0, Number(batch.delayMinMs ?? batch.delayMs) || 0);
+  const max = Math.max(min, Number(batch.delayMaxMs ?? batch.delayMs) || min);
+  return min === max ? min : randomInt(min, max + 1);
+}
+async function waitForBatchDelay(batchId) {
+  let latest = (await readJson(dataFiles.emailQueue)).find((item) => item.id === batchId);
+  if (!latest) return;
+  let revision = latest.delayUpdatedAt || "";
+  let deadline = Date.now() + sampleBatchDelay(latest);
+  while (Date.now() < deadline) {
+    await wait(Math.min(200, Math.max(1, deadline - Date.now())));
+    latest = (await readJson(dataFiles.emailQueue)).find((item) => item.id === batchId);
+    if (!latest || ["paused", "terminated", "completed", "completed_with_errors", "waiting_next_batch"].includes(latest.status)) return;
+    if ((latest.delayUpdatedAt || "") !== revision) {
+      revision = latest.delayUpdatedAt || "";
+      deadline = Date.now() + sampleBatchDelay(latest);
+    }
+  }
+}
 function fail(message, statusCode = 400) { const error = new Error(message); error.statusCode = statusCode; throw error; }
 async function updateBatch(batchId, updater) {
   let updated;
@@ -35,7 +55,16 @@ async function runWorker() {
   try {
     while (true) {
       const batches = await readJson(dataFiles.emailQueue);
-      const batch = batches.find((item) => item.status === "queued" || item.status === "sending");
+      // Keep campaign execution FIFO even though new campaigns are stored at the front
+      // for newest-first display. This prevents a newly created campaign from
+      // preempting an older campaign between recipients.
+      const batch = batches
+        .filter((item) => item.status === "queued" || item.status === "sending")
+        .sort((a, b) => {
+          const aCreated = Date.parse(a.createdAt || "") || 0;
+          const bCreated = Date.parse(b.createdAt || "") || 0;
+          return aCreated - bCreated;
+        })[0];
       if (!batch) break;
       if (batch.status === "paused") continue;
       const activeBatchNumber = Number(batch.currentBatchNumber) || 1;
@@ -49,7 +78,14 @@ async function runWorker() {
       await updateBatch(batch.id, (current) => current.status === "terminated" ? current : ({ ...current, status: "sending", items: current.items.map((item) => item.id === next.id ? { ...item, status: "sending", startedAt: new Date().toISOString() } : item) }));
       const beforeSend = (await readJson(dataFiles.emailQueue)).find((item) => item.id === batch.id);
       if (beforeSend?.status === "terminated" || beforeSend?.items.find((item) => item.id === next.id)?.status !== "sending") break;
-      const result = await sendQueuedMessage(batch.id, next.recipient, batch.subject, batch.body, batch.attachments);
+      if (beforeSend?.status === "paused") {
+        await updateBatch(batch.id, (current) => ({ ...current, items: current.items.map((item) => item.id === next.id && item.status === "sending" ? { ...item, status: "queued", startedAt: null } : item), status: "paused", updatedAt: new Date().toISOString() }));
+        break;
+      }
+      // Snapshot the latest saved message immediately before sending. Edits never
+      // change an email already in flight, but apply to every recipient still queued.
+      const messageSnapshot = { subject: beforeSend.subject, body: beforeSend.body, attachments: beforeSend.attachments };
+      const result = await sendQueuedMessage(batch.id, next.recipient, messageSnapshot.subject, messageSnapshot.body, messageSnapshot.attachments);
       await updateJson(dataFiles.emailHistory, (history) => [result, ...history]);
       await recordRecipientOutreach(result);
       await updateBatch(batch.id, (current) => {
@@ -63,8 +99,7 @@ async function runWorker() {
       if (latest?.status === "paused") continue;
       const hasNextEmail = latest?.items.some((item) => item.status === "queued" && (latest.batchMode !== "manual" || item.batchNumber === (Number(latest.currentBatchNumber) || 1)));
       if (hasNextEmail) {
-        const delay = latest.delayMode === "random" ? randomInt(latest.delayMinMs, latest.delayMaxMs + 1) : latest.delayMs;
-        if (delay > 0) await wait(delay);
+        await waitForBatchDelay(batch.id);
       }
     }
   } catch (error) { console.error("MailPilot queue worker error:", error); }
@@ -83,9 +118,9 @@ export async function initializeEmailQueue() {
 }
 export async function createQueueBatch(input) {
   const resolved = await resolveMessage(input, { allowMoreRecipients: true });
-  return createQueueBatchFromResolved(resolved, input.delayMs, null, input.batchMode);
+  return createQueueBatchFromResolved(resolved, input.delayMs, null, input.batchMode, null, input.sourceCampaignId || null);
 }
-export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null, batchMode = "automatic", savedDelayConfig = null) {
+export async function createQueueBatchFromResolved(resolved, delayMs, sourceScheduleId = null, batchMode = "automatic", savedDelayConfig = null, sourceCampaignId = null) {
   const preferences = await readJson(dataFiles.settings);
   const maximumBatchSize = Math.max(1, Math.min(100, Number(preferences.maximumBatchSize) || 100));
   const delayConfig = savedDelayConfig || resolveSendingDelay(preferences);
@@ -96,12 +131,58 @@ export async function createQueueBatchFromResolved(resolved, delayMs, sourceSche
   const batchId = randomUUID(), attachments = resolved.attachments;
   const items = resolved.selected.map((recipient, index) => ({ id: randomUUID(), recipient: { id: recipient.id, name: recipient.name, email: recipient.email, organization: recipient.organization || "" }, recipientId: recipient.id, recipientName: recipient.name, recipientEmail: recipient.email, batchNumber: Math.floor(index / maximumBatchSize) + 1, status: "queued", createdAt: new Date().toISOString() }));
   const effectiveDelayMs = delayConfig.delayMode === "fixed" ? (delayMs === undefined ? delayConfig.delayMs : Math.max(0, Math.min(60000, Number(delayMs) || 0))) : null;
-  const batch = { id: batchId, sourceScheduleId, subject: resolved.subject, body: resolved.body, attachments, total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1, delayMode: delayConfig.delayMode, delayMs: effectiveDelayMs, delayMinMs: delayConfig.delayMinMs, delayMaxMs: delayConfig.delayMaxMs, status: "queued", testMode: env.emailTransport === "json", items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const batch = { id: batchId, sourceScheduleId, sourceCampaignId, subject: resolved.subject, body: resolved.body, attachments, total: items.length, batchSize: maximumBatchSize, batchCount: Math.ceil(items.length / maximumBatchSize), batchMode: batchMode === "manual" ? "manual" : "automatic", currentBatchNumber: 1, delayMode: delayConfig.delayMode, delayMs: effectiveDelayMs, delayMinMs: delayConfig.delayMinMs, delayMaxMs: delayConfig.delayMaxMs, status: "queued", testMode: env.emailTransport === "json", items, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   await updateJson(dataFiles.emailQueue, (batches) => [batch, ...batches]);
   runWorker(); return summarize(batch);
 }
 export async function listQueueBatches() { return (await readJson(dataFiles.emailQueue)).map(summarize); }
 export async function getQueueBatch(id) { const batch = (await readJson(dataFiles.emailQueue)).find((item) => item.id === id); if (!batch) fail("Queue batch not found.", 404); return summarize(batch); }
+export async function updateQueueBatchMessage(id, input = {}) {
+  if (typeof input.subject !== "string" || !input.subject.trim()) fail("Email subject is required.");
+  if (typeof input.body !== "string" || !input.body.trim()) fail("Email message is required.");
+  const now = new Date().toISOString();
+  const batch = await updateBatch(id, (current) => {
+    if (!["queued", "sending", "paused", "waiting_next_batch"].includes(current.status)) {
+      fail("Only an active campaign can be edited.", 409);
+    }
+    const messageVersions = [...(current.messageVersions || []), {
+      version: (current.messageVersions || []).length + 1,
+      subject: current.subject || "",
+      body: current.body || "",
+      changedAt: now
+    }];
+    return { ...current, subject: input.subject.trim(), body: input.body, messageVersions, messageUpdatedAt: now, updatedAt: now };
+  });
+  return summarize(batch);
+}
+export async function updateQueueBatchMode(id, input = {}) {
+  const mode = input.batchMode;
+  if (!["automatic", "manual"].includes(mode)) fail("Batch progression mode must be automatic or manual.");
+  const now = new Date().toISOString();
+  const batch = await updateBatch(id, (current) => {
+    if (!["queued", "sending", "paused", "waiting_next_batch"].includes(current.status)) {
+      fail("Batch progression can only be changed for an active campaign.", 409);
+    }
+    const shouldResume = mode === "automatic" && current.status === "waiting_next_batch";
+    return { ...current, batchMode: mode, ...(shouldResume ? { status: "queued" } : {}), batchModeUpdatedAt: now, updatedAt: now };
+  });
+  if (mode === "automatic" && batch.status === "queued") runWorker();
+  return summarize(batch);
+}
+export async function updateQueueBatchDelay(id, input = {}) {
+  const minSeconds = Number(input.delayMinSeconds);
+  const maxSeconds = Number(input.delayMaxSeconds);
+  const maxAllowedSeconds = 24 * 60 * 60;
+  if (!Number.isInteger(minSeconds) || !Number.isInteger(maxSeconds) || minSeconds < 0 || maxSeconds < minSeconds || maxSeconds > maxAllowedSeconds) {
+    fail("Delay values must be whole seconds, with a minimum no greater than the maximum and a maximum of 24 hours.");
+  }
+  const now = new Date().toISOString();
+  const batch = await updateBatch(id, (current) => {
+    if (!["queued", "sending", "paused"].includes(current.status)) fail("Delay can only be changed for an active campaign.", 409);
+    return { ...current, delayMode: "random", delayMs: null, delayMinMs: minSeconds * 1000, delayMaxMs: maxSeconds * 1000, delayUpdatedAt: now, updatedAt: now };
+  });
+  return summarize(batch);
+}
 export async function pauseQueueBatch(id) {
   const batch = await updateBatch(id, (current) => { if (!["queued", "sending"].includes(current.status)) fail("Only an active queue batch can be paused.", 409); return { ...current, status: "paused", updatedAt: new Date().toISOString() }; });
   return summarize(batch);

@@ -40,7 +40,7 @@ The Dashboard is the starting page. It summarizes saved recipients, organization
 1. Open **Recipients**.
 2. Select **Add recipient**.
 3. Enter the person's name and primary email address.
-4. Optionally enter Backup Email, Organization, Category, and Notes.
+4. Optionally enter Backup Email, Organization, Country, Category, and Notes.
 5. Save the contact.
 
 The primary Email is used by the current sending workflow. Backup Email is stored as an alternate contact detail; it is not automatically used as a fallback destination.
@@ -48,7 +48,7 @@ The primary Email is used by the current sending workflow. Backup Email is store
 ### Import an Excel or CSV list
 
 1. Prepare an `.xlsx`, `.xls`, or `.csv` file with one contact per row.
-2. Include a name column and a primary email column. Optional columns can include Backup Email, Organization, Category, and Notes.
+2. Include a name column and a primary email column. Optional columns can include Backup Email, Organization, Country, Category, and Notes.
 3. On **Recipients**, select **Import Excel** and choose the file.
 4. Review the preview and map each source column to the matching MailPilot field.
 5. If you want a group created from this file, enable **Also create a group from this import**, enter a unique group name, and choose its membership:
@@ -102,6 +102,7 @@ Use these placeholders in the subject or body:
 | `{{name}}` | Recipient's name |
 | `{{email}}` | Recipient's primary email address |
 | `{{organization}}` | Recipient's organization |
+| `{{country}}` | Recipient's country |
 
 Example:
 
@@ -114,7 +115,7 @@ Kind regards,
 Your Name
 ```
 
-MailPilot prepares an individual message for each selected recipient. Review the preview and message content before sending.
+If a contact has no country value, `{{country}}` is replaced with an empty string. MailPilot prepares an individual message for each selected recipient. Review the preview and message content before sending.
 
 ## 6. Save drafts and templates
 
@@ -172,6 +173,12 @@ For SMTP setup, sender identity, and credential safety, follow the [Setup & Conf
 Open **Campaigns** from the left navigation. Campaign cards show the subject, mode (JSON test or SMTP), creation time, recipient count, progress, current status, and batch breakdown.
 
 Each campaign shows counts for queued, sending, sent, failed, and cancelled recipients. Expand **Recipient results** to inspect the result for each contact.
+
+### Recover failed recipients
+
+When a campaign has failed recipients, choose **Review & retry all failed** to open Compose with only failed contacts selected and the original subject, body, attachments, and batch progression prefilled. Review the recipients and message before selecting **Send individually**; MailPilot does not send automatically. Expand **Recipient results** to select individual failed recipients and choose **Review & retry selected**. Successful recipients from the original campaign are never included in retry selections.
+
+Choose **Create group from all failed** or select specific failed recipients and choose **Create group from selected** to save them as a reusable custom group. A retry is a separate campaign linked to the original campaign; the original campaign results remain unchanged.
 
 ### Automatic progression
 
@@ -299,3 +306,44 @@ Real SMTP send attempts update outreach metadata. JSON test-mode simulations do 
 ### Delete all contacts
 
 Use **Delete All Contacts** on the Recipients page to clear the directory. MailPilot asks for confirmation and reports the number of contacts to be removed. Existing group records are retained but emptied. Campaign/email history and import history are preserved. This action cannot be undone; back up `server/data/` before confirming. Because the directory is empty afterward, a contact imported again later will be classified as new.
+
+## Change a campaign's delay while it is running
+
+Open **Campaigns** and find a queued, sending, or paused campaign. In its **Live sending delay** panel, enter the minimum and maximum delay in whole seconds, then select **Apply new delay**. The minimum must not exceed the maximum; the maximum is 24 hours.
+
+Applying a change immediately recalculates an active waiting countdown using a newly randomized value from the updated range. An email already being sent is not interrupted. The updated delay range is stored with the campaign.
+
+## Change batch progression while a campaign is running
+
+In **Campaigns**, use the **Batch progression** selector on a queued, sending, paused, or waiting campaign.
+
+- **Automatic:** the next batch starts as soon as the current batch finishes.
+- **Manual:** MailPilot waits at the end of the current batch. Select **Start batch** when you are ready to continue.
+
+You can switch modes during execution. A change made during a batch controls what happens at the next batch boundary. Switching a campaign from manual to automatic while it is waiting for approval starts the next batch automatically. Paused campaigns remain paused until resumed.
+
+
+## Add contacts to an existing group
+
+### While importing a file
+
+1. Select an Excel or CSV file and map its columns.
+2. Enable **Organize imported contacts into a group**.
+3. Choose **Add to an existing group** and select the destination group.
+4. Choose whether to add all contacts from the file, only new recipients, or only existing recipients.
+5. Complete the import. MailPilot adds those contacts to the selected group without removing its current members or creating duplicate memberships.
+
+### From campaign failures
+
+1. Open **Campaigns** and locate the campaign with failed recipients.
+2. Choose **Add all failed to group**, or select individual failed recipients and choose **Add selected to group**.
+3. Choose **Add to an existing group**, select the destination, and confirm. You can also choose to create a new group instead.
+
+### Edit an active campaign email
+1. Open **Campaigns**.
+2. On a queued, sending, paused, or waiting-for-next-batch campaign, select **Edit message**.
+3. Update the subject and/or message body, then select **Save changes**.
+4. The email currently being transmitted is not changed. All recipients that have not started sending yet use the updated content.
+5. You may also pause the campaign, edit the message, and resume it when ready. The revised message is used for the remaining queued recipients.
+
+Completed campaigns are read-only. Previous subject/body versions are retained in the campaign queue record when edits are saved.

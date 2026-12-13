@@ -56,7 +56,7 @@ MailPilot is **local-first**: application records are stored as JSON files on th
   <tr>
     <td width="50%">
       <h3>📇 Contact management</h3>
-      Import Excel and CSV files, preview rows, map columns including primary/backup email and category, validate records, search, edit, and manage contacts.
+      Import Excel and CSV files, preview rows, map columns including primary/backup email, organization, and country, validate records, search, edit, and manage contacts.
     </td>
     <td width="50%">
       <h3>👥 Recipient groups</h3>
@@ -66,7 +66,7 @@ MailPilot is **local-first**: application records are stored as JSON files on th
   <tr>
     <td>
       <h3>✉️ Personalized composer</h3>
-      Compose messages with <code>{{name}}</code>, <code>{{email}}</code>, and <code>{{organization}}</code> placeholders.
+      Compose messages with <code>{{name}}</code>, <code>{{email}}</code>, <code>{{organization}}</code>, and <code>{{country}}</code> placeholders.
     </td>
     <td>
       <h3>📝 Drafts & templates</h3>
@@ -203,6 +203,7 @@ Use these placeholders in the email subject or body:
 | `{{name}}` | Recipient's name |
 | `{{email}}` | Recipient's email address |
 | `{{organization}}` | Recipient's organization |
+| `{{country}}` | Recipient's country |
 
 Example:
 
@@ -258,6 +259,7 @@ Provide the correct SMTP host, port, TLS configuration, account credentials, and
 - Duplicate recipient targets are removed.
 - Messages are processed sequentially with either a fixed interval or an independently randomized interval configured in Settings. Randomized mode uses inclusive minimum and maximum whole-number bounds in seconds, minutes, or hours (up to 24 hours). Each gap between messages gets its own random delay; the final message has no following delay.
 - Campaign progress, batch summaries, and individual recipient outcomes are shown on the separate **Campaigns** page.
+- Failed recipients can be selected for recovery: review and retry all or selected failures in Compose, or create a reusable group from all or selected failures. Retries open in Compose for review and do not automatically resend successful recipients.
 - Choose **Automatic** progression to continue to the next batch when the current batch completes, or **Manual** progression to wait for you to start each next batch.
 - Active campaigns can be paused and resumed. A campaign can also be terminated; remaining queued recipients are cancelled.
 - An email already being sent may still finish after termination. Emails already sent cannot be recalled.
@@ -479,3 +481,19 @@ Directory-wide groups do not need a source import. Import-specific groups requir
 **Delete All Contacts** removes all contacts from the directory and clears membership from existing groups. It preserves group records, import history, campaign records, and email history. This action cannot be undone; back up `server/data/` before using it. The next import starts with an empty contact directory, so previously imported addresses are classified as new again.
 
 Primary email is the unique matching key. Backup email is stored as an alternate contact detail and is not used for deduplication.
+
+### Live campaign delay control
+
+The Campaigns page lets you change the minimum and maximum sending delay (in seconds) while a campaign is queued, sending, or paused. Applying a new range immediately recalculates the active waiting countdown; an email already in progress is not interrupted. The range is saved with the campaign (whole seconds, maximum 24 hours).
+
+### Runtime batch progression
+
+On the Campaigns page, switch an active campaign between **Automatic** and **Manual** batch progression. Automatic mode starts the next batch when the current batch finishes. Manual mode pauses at the batch boundary until **Start batch** is selected. The mode can be changed while a campaign is queued, sending, paused, or waiting for the next batch.
+
+
+### Add contacts to existing groups
+
+During an Excel/CSV import, you can choose to create a new group or add the selected imported contacts to an existing group. You can include all contacts from the file, only new recipients, or only existing recipients. The same create-new-or-add-existing choice is available when grouping all failed campaign recipients or only the failed recipients you selected. Existing group membership is preserved; duplicate members are not added twice.
+
+### Edit a campaign message while it is active
+Open **Campaigns** and choose **Edit message** on a queued, sending, paused, or waiting campaign. Update the subject and body, then save. The email already being transmitted keeps its original content; all recipients still queued use the revised message. You can pause a campaign first, edit it, and resume it later. Completed campaigns cannot be edited. Previous message versions are retained in the campaign queue record.

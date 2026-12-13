@@ -8,7 +8,7 @@ import { recordRecipientOutreach } from "./recipientService.js";
 
 function fail(message, statusCode = 400) { const error = new Error(message); error.statusCode = statusCode; throw error; }
 function personalize(value, recipient) {
-  return String(value || "").replace(/{{\s*name\s*}}/gi, recipient.name || "").replace(/{{\s*email\s*}}/gi, recipient.email || "").replace(/{{\s*organization\s*}}/gi, recipient.organization || "");
+  return String(value || "").replace(/{{\s*name\s*}}/gi, recipient.name || "").replace(/{{\s*email\s*}}/gi, recipient.email || "").replace(/{{\s*organization\s*}}/gi, recipient.organization || "").replace(/{{\s*country\s*}}/gi, recipient.country || "");
 }
 function createTransport() {
   if (env.emailTransport === "json") return nodemailer.createTransport({ jsonTransport: true });
